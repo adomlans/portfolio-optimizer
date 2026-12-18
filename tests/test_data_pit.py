@@ -338,7 +338,9 @@ def test_map_to_2016():
 
 
 def test_csi_industry_sets_calibrated():
-    """CSI2016_INDUSTRIES 已标定冻结（2026-12-18）；CSI2021_INDUSTRIES 为推导值、待标定。"""
+    """两个行业名集合均已标定冻结（2026-12-18）：2016 版据月报实测，
+    CSI2021_INDUSTRIES 据 2021-10-14《中证行业分类修订方案说明》表 1 的 11 个
+    一级行业名（与先前推导一致）。"""
     assert CSI2016_INDUSTRIES == frozenset({
         "能源", "原材料", "工业", "可选消费", "主要消费",
         "医药卫生", "金融地产", "信息技术", "电信业务", "公用事业",
