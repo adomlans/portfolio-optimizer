@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""scrape_sector_weights.py — 中证指数月度报告行业权重抓取（骨架，需本机标定）。
+"""scrape_sector_weights.py — 中证指数月度报告行业权重抓取（已实现；2021 版行业名待标定）。
 
 对应《个股池预注册计划》§4 v1.1：行业权重用官方口径的免费源——
 上海证券报电子版（paper.cnstock.com）每月转载《中证指数月度报告》，
@@ -9,11 +9,11 @@
 数据流：
   data/sector_report_urls.csv      人工维护：report_month, url, note
                                    （示例两期已预置：2020-01、2020-06）
-  fetch_html(url)                  requests + UA；编码 TODO 标定
+  fetch_html(url)                  requests + UA；编码实证 utf-8（2020-01/2020-06 两期验证）
   parse_tables(html)               pd.read_html（依赖 lxml：pip install lxml，
                                    本项目 requirements.txt 不含它）
-  extract_hs300_weights(tables)    ★占位实现，直接 return None★
-                                   先用 --probe 在示例两期上标定结构，再实现精确识别；
+  extract_hs300_weights(tables, version)
+                                   按版本行业名集合 + 列合计 ≈ 100 识别权重表；
                                    识别失败 → 调用方报告跳过，绝不填补。
   输出 data/sector_weights_monthly.csv
                                    month, industry_raw, weight_pct,
@@ -21,7 +21,8 @@
 
 纪律：
   - 识别不出沪深300 行业表 → 报告跳过该期，绝不猜测、绝不用别的表填补；
-  - month = 数据属月（待标定；未标定前初始同 report_month，见 TODO）；
+  - month = 数据属月（已实现：按页面标题解析、与发布月−1 交叉核对，
+    不一致 → 跳过并报原因，绝不猜）；
   - classification_version 由 classify_version(month) 按 CLASSIFICATION_BOUNDARY
     （2021-12）判定：<2021-12 → "2016"，≥ → "2021"。注意 v1.1 单一口径贯穿：
     2021 版权重后续也要并回 2016 的 10 桶（build_pit_universe.py --selfcheck
@@ -33,11 +34,12 @@
 用法：
   python scripts/scrape_sector_weights.py --probe URL
       结构标定：打印该 URL 每个表的 shape 与前 15 行，不写文件。
-      先对 2020-01、2020-06 两个示例期标定，再实现 extract_hs300_weights。
+      extract_hs300_weights 已实现；--probe 用于新版式标定（如 2021 版 11 行业表）。
   python scripts/scrape_sector_weights.py
       按 sector_report_urls.csv 全量抓取（识别失败的期次报告跳过）。
   python scripts/scrape_sector_weights.py --months 2020-01,2020-06
-      只处理指定月份。
+      只处理指定月份（**发布月**口径，即 URL 清单的 report_month；
+      数据属月 = 发布月−1，由页面标题自动判定）。
   python scripts/scrape_sector_weights.py --force
       覆盖已存在的 (month, industry_raw) 行。
 
@@ -47,14 +49,16 @@
   1 = 文件缺失 / 前置不满足
   2 = URL 表 schema 错误 / probe 页面无表格
 
-⚠ 本骨架未经联网验证：沙箱网络受限，页面结构未实际抓取。
+标定记录（2026-12-18，已在数据属月 2019-12 / 2020-05 两期上实证）：
+  1. fetch_html 编码：实证 utf-8 即可（两期无乱码）；若某期乱码再改 gb18030；
+  2. month 数据属月：已实现——按页面标题「（M月）」解析，与发布月−1 交叉核对，
+     不一致 → 跳过并报原因（resolve_data_month）；
+  3. extract_hs300_weights：已实现——列合计 ≈ 100 为唯一判据（排除长相几乎一样的
+     行业表现表），列号 ±1 容错（表无 <th>，数据行整体错位 +1），行业名按版本校验；
+  4. 2016 版 10 个行业名：已冻结进 src/data_pit.py 的 CSI2016_INDUSTRIES。
 TODO(本机标定)：
-  1. fetch_html 的编码：上证报电子版若为 GB2312/GBK，utf-8 会乱码 →
-     改 response.encoding = "gb18030" 重试；
-  2. month 的数据属月：月报发布月与数据属月可能差一个月
-     （如 2020-01 发布的报告描述的是哪个月末），标定后修正；
-  3. extract_hs300_weights：用 --probe 标定沪深300 表的识别特征后实现；
-  4. 2016 版 10 个行业名的官方写法（供 CSI2016_INDUSTRIES 标定用）。
+  - CSI2021_INDUSTRIES 为推导值，待 2022 年起实际页面（--probe）逐字标定；
+    标定前若某期行业名与推导集不符，该期将被显式跳过（绝不静默错认）。
 """
 import argparse
 import csv
@@ -65,7 +69,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from data_pit import CLASSIFICATION_BOUNDARY  # noqa: E402
+from data_pit import (CLASSIFICATION_BOUNDARY, CSI2016_INDUSTRIES,  # noqa: E402
+                      CSI2021_INDUSTRIES)
 
 DATA = ROOT / "data"
 URLS_CSV = DATA / "sector_report_urls.csv"
@@ -83,7 +88,6 @@ TRACK_END = (2026, 12)
 
 def _valid_month(text):
     """YYYY-MM 格式校验；返回规范化字符串或 None。"""
-    import re
     text = (text or "").strip()
     if re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", text):
         return text
@@ -118,8 +122,8 @@ def fetch_html(url):
     import requests
     response = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=30)
     response.raise_for_status()
-    # TODO(本机标定)：上证报电子版若为 GB2312/GBK 编码，utf-8 会乱码 →
-    # 改 response.encoding = "gb18030" 重试。
+    # 标定记录（2026-12-18）：上证报电子版实证 utf-8（2020-01/2020-06 两期验证）。
+    # 若某期乱码，改 response.encoding = "gb18030" 重试。
     response.encoding = "utf-8"
     return response.text
 
@@ -142,12 +146,8 @@ def parse_tables(html):
         return []
 
 
-# 2016 版中证一级行业（10 个），2026-12-18 在 2020-01 期月报上逐字标定。
-# 顺序即月报表内顺序；名称用于识别表与并桶映射的合法性校验。
-CSI2016_INDUSTRIES = (
-    "能源", "原材料", "工业", "可选消费", "主要消费",
-    "医药卫生", "金融地产", "信息技术", "电信业务", "公用事业",
-)
+# 行业名集合不再在本文件定义——唯一真值在 src/data_pit.py（CSI2016_INDUSTRIES 已冻结、
+# CSI2021_INDUSTRIES 推导待标定），由脚本顶部导入。两处各留一份 = 口径漂移的温床。
 
 # 权重列名（月报表头第一行）。沪深300 是主口径列。
 WEIGHT_COLUMN = "沪深300"
@@ -176,16 +176,27 @@ def _pairs_from(names, values, limit):
     return pairs
 
 
-def _valid_weight_pairs(pairs):
-    """10 个 2016 行业名 + 合计 ≈ 100 → 认定为权重表。"""
-    if len(pairs) != len(CSI2016_INDUSTRIES):
+def _valid_weight_pairs(pairs, expected):
+    """行业名集合 == expected 且合计 ≈ 100 → 认定为权重表。
+
+    集合相等判据替代 any-成员判据：len(pairs) == len(expected) 且名字集合相等
+    ⇒ 鸽笼原理保证无重名——any-成员检查会放过重名表（如"金融地产"出现两次、
+    少一个行业），那是静默失败。
+    """
+    names = {name for name, _ in pairs}
+    if len(pairs) != len(expected):
         return False
-    if any(name not in CSI2016_INDUSTRIES for name, _ in pairs):
+    if names != set(expected):
         return False
     return abs(sum(value for _, value in pairs) - 100.0) <= 0.5
 
 
-def extract_hs300_weights(tables):
+def expected_industries(version):
+    """version（"2016"/"2021"）→ 校验用行业名集合（唯一真值：src/data_pit.py）。"""
+    return CSI2016_INDUSTRIES if version == "2016" else CSI2021_INDUSTRIES
+
+
+def extract_hs300_weights(tables, version):
     """从已解析的表格中识别沪深300 行业权重表。
 
     标定记录（2026-12-18，2020-01 期，页面共 19 个表）：
@@ -199,9 +210,16 @@ def extract_hs300_weights(tables):
         落在第 1 列——列号整体错位 +1。所以不能只信 header.index()，必须
         对列号做 ±1 容错，并用"10 个行业名 + 合计 100"来定版式。
 
+    版本感知（2026-12-18 补丁）：按 version 校验行业名集合——
+    "2016" → CSI2016_INDUSTRIES（已冻结），"2021" → CSI2021_INDUSTRIES（推导值、
+    待标定）。数据属月 ≥ 2021-12 的月报应为 2021 版 11 行业表；若实际页面行业名
+    与推导集不符 → 识别失败、该期显式跳过（绝不静默错认），人工 --probe 标定后
+    修 data_pit.py 重跑。
+
     返回 [(industry_raw, weight_pct), ...]；识别失败一律 None——
     调用方报告跳过，绝不填补、绝不猜。
     """
+    expected = expected_industries(version)
     for table in tables:
         if table.shape[0] < 10 or table.shape[1] < 2:
             continue
@@ -227,7 +245,7 @@ def extract_hs300_weights(tables):
             _pairs_from(names_index, body.iloc[:, base].tolist(), n_body))
 
         for pairs in candidates:
-            if _valid_weight_pairs(pairs):
+            if _valid_weight_pairs(pairs, expected):
                 return pairs
     return None
 
@@ -244,7 +262,6 @@ def classify_version(month):
 
 # 标题形如「中证指数月度报告（12月）」，括号可能是全角或半角。
 TITLE_RE = re.compile(r"中证指数月度报告\s*[（(]\s*(\d{1,2})\s*月")
-PREV_MONTH_RE = re.compile(r"<title>[^<]*?</title>")
 
 
 def resolve_data_month(report_month, html):
@@ -306,7 +323,8 @@ def main():
     parser.add_argument("--probe", metavar="URL",
                         help="结构标定：打印该 URL 每个表的 shape 与前 15 行，不写文件")
     parser.add_argument("--months", metavar="LIST",
-                        help="只处理指定月份（逗号分隔，如 2020-01,2020-06）")
+                        help="只处理指定月份（逗号分隔，如 2020-01,2020-06；"
+                             "**发布月**口径，即 URL 清单的 report_month）")
     parser.add_argument("--force", action="store_true",
                         help="覆盖已存在的 (month, industry_raw) 行")
     args = parser.parse_args()
@@ -322,7 +340,8 @@ def main():
             print("表 %d: shape=%s" % (index, table.shape))
             print(table.head(15).to_string())
             print("-" * 70)
-        print("→ 据此标定 extract_hs300_weights 的识别特征（TODO 见脚本 docstring）。")
+        print("→ extract_hs300_weights 已按「版本行业名集合 + 列合计 ≈ 100」识别；")
+        print("  新版式（如 2021 版 11 行业表）请用本输出标定，并修 src/data_pit.py。")
         return 0
 
     months_filter = None
@@ -356,10 +375,13 @@ def main():
             continue
         version = classify_version(data_month)
         tables = parse_tables(html)
-        weights = extract_hs300_weights(tables)
+        weights = extract_hs300_weights(tables, version)
         if weights is None:
-            print("[跳过] 数据属月 %s：未识别出沪深300 行业权重表（%d 个表）——"
-                  "绝不填补。" % (data_month, len(tables)))
+            print("[跳过] 数据属月 %s（%s 版，期望 %d 个行业）：未识别出沪深300 "
+                  "行业权重表（%d 个表）——绝不填补；若该期月报仍用旧口径"
+                  "（如 2021-12 过渡期），请人工复核再定。"
+                  % (data_month, version, len(expected_industries(version)),
+                     len(tables)))
             n_fail += 1
             failed_months.append(data_month)
             continue
@@ -379,17 +401,20 @@ def main():
         print("[完成] 发布月 %s → 数据属月 %s（%s 版）：%d 个行业"
               % (month, data_month, version, len(weights)))
 
-    # 缺月跟踪：报告 2019-01 ~ 2026-12 中尚无数据的月份。
+    # 缺月跟踪：报告跟踪期（TRACK_START~TRACK_END）中尚无数据的月份。
+    tracked = tracked_months()
     have_months = {m for (m, _) in merged}
-    missing = [m for m in tracked_months() if m not in have_months]
+    missing = [m for m in tracked if m not in have_months]
     if missing:
-        print("缺月: %d / 96（%s%s）" % (
-            len(missing), ", ".join(missing[:8]),
+        print("缺月: %d / %d（%s%s）" % (
+            len(missing), len(tracked), ", ".join(missing[:8]),
             "..." if len(missing) > 8 else ""))
         print("  → 缺月补位只允许自建权重，且必须标注替代口径（三刀规则）；"
               "本脚本不自动生成。")
+        print("  → 注意：--months 与 report_month 均为**发布月**口径；数据属月 = "
+              "发布月−1，补录缺口时勿混。")
     else:
-        print("缺月: 0 / 96——跟踪期全覆盖。")
+        print("缺月: 0 / %d——跟踪期全覆盖。" % len(tracked))
 
     if merged:
         write_weights(merged)

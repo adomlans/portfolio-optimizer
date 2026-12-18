@@ -98,12 +98,14 @@ Schema：`stock_code, in_from, in_to, pre_sample`
 正文里"沪深300 / 中证800 / 上证指数 / 上证180 / 上证380"并排的百分比表即行业权重表。
 2019 年至今基本每月都有。
 
-`sector_report_urls.csv`：`report_month, url, note`。示例两期已预置（2020-01、2020-06），
-用于结构标定；正式抓取前把 2019-01 起的逐月 URL 补入。
+`sector_report_urls.csv`：`report_month, url, note`（`report_month` 为**发布月**；
+数据属月 = 发布月−1）。示例两期已预置（2020-01、2020-06），用于结构标定；
+正式抓取前把 2019-01 起的逐月 URL 补入。
 
 `sector_weights_monthly.csv`（产出）：`month, industry_raw, weight_pct, classification_version, source_url`
 
-- `month` = **数据属月**（待标定；未标定前初始同 `report_month`）。
+- `month` = **数据属月**（已实现：按页面标题解析、与发布月−1 交叉核对，
+  不一致 → 跳过并报原因，绝不猜）。
 - `classification_version`：`<2021-12` → `"2016"`，`≥2021-12` → `"2021"`
   （`classify_version` 按 `CLASSIFICATION_BOUNDARY` 判定）。
   **版本列只作溯源，不改变口径**——链路自检时 2021 版权重也经 `map_to_2016`
@@ -112,15 +114,11 @@ Schema：`stock_code, in_from, in_to, pre_sample`
 - **缺月跟踪**：2019-01 ~ 2026-12 共 96 个月，脚本报告缺口。
   缺月补位只允许自建权重，且必须标注替代口径（三刀规则）——脚本不自动生成。
 
-**标定步骤（骨架未经联网验证）**：
-
-1. `python scripts/scrape_sector_weights.py --probe <URL>` 打印每表 shape 与前 15 行；
-2. 在 2020-01、2020-06 两示例期上标定沪深300 表的识别特征，实现
-   `extract_hs300_weights`（当前占位：直接 `return None`，识别失败绝不填补）；
-3. 标定 `fetch_html` 编码（上证报电子版若为 GBK，改 `gb18030`）；
-4. 标定数据属月（月报发布月与数据属月可能差一个月）；
-5. 确认 2016 版 10 个行业名的官方写法 → 填入 `src/data_pit.py` 的
-   `CSI2016_INDUSTRIES` 并冻结（当前为空集 = 未标定，相关校验只警告不拦截）。
+**标定状态（2026-12-18，详见 §9）**：编码实证 utf-8（两期验证）；数据属月已按
+标题解析 + 发布月−1 交叉核对实现；`extract_hs300_weights` 已实现（列合计 ≈ 100
+唯一判据 + 列号 ±1 容错 + 版本行业名集合校验）；2016 版 10 行业名已冻结进
+`CSI2016_INDUSTRIES`。剩余：`CSI2021_INDUSTRIES` 为推导值，待 2022 年起实际页面
+（`--probe`）标定，行业名不符的期次将被显式跳过。
 
 ## 6. `mcap_snapshot.csv` — 可选：流通市值
 
@@ -183,16 +181,25 @@ python scripts/build_pit_universe.py --selfcheck 2019-01
 这一步是整条链的自检：用事件表推出的名单去对官方月报权重，对得上才说明
 事件表无漏、标签无缺、月份口径正确。
 
-## 9. 标定清单汇总（全部 TODO 集中在此）
+## 9. 标定清单汇总（TODO 集中在此）
+
+**已标定 / 冻结（2026-12-18）**：
+
+- `CSI2016_INDUSTRIES`（10 行业名）：在 2020-01 期月报（数据属月 2019-12）上逐字标定、
+  2020-05 期（数据属月 2020-05）交叉验证——冻结，改动走预注册修订流程；
+- `fetch_html` 编码：上证报电子版实证 utf-8（两期验证）；
+- 数据属月：按页面标题「（M月）」解析、与发布月−1 交叉核对，不一致跳过并报原因；
+- `extract_hs300_weights`：已实现——列合计 ≈ 100 唯一判据（排除长相几乎一样的
+  行业表现表）、列号 ±1 容错（表无 `<th>`、数据行整体错位 +1）、版本行业名集合校验；
+- `--months` / `report_month`：均为**发布月**口径，数据属月 = 发布月−1。
+
+**待标定**：
 
 | # | 位置 | 内容 |
 |---|---|---|
-| 1 | `src/data_pit.py` | `CSI2016_INDUSTRIES`：2016 版 10 个行业名的官方写法（空集 = 未标定） |
+| 1 | `src/data_pit.py` | `CSI2021_INDUSTRIES`：推导值（2016 版去金融地产/电信业务、加金融/房地产/通信服务），待 2022 年起实际页面（`--probe`）逐字标定；标定前行业名不符的期次显式跳过 |
 | 2 | `scrape_industry_map.py` | akshare 1.20.78 返回列名（板块名/成分股代码/名称；候选列已内置探测） |
-| 3 | `scrape_sector_weights.py` | `fetch_html` 编码（上证报电子版若 GBK → `gb18030`） |
-| 4 | `scrape_sector_weights.py` | `month` 数据属月（发布月 vs 数据属月） |
-| 5 | `scrape_sector_weights.py` | `extract_hs300_weights` 识别特征（`--probe` 标定后实现） |
-| 6 | `mcap_snapshot` | `stock_zh_a_spot_em` 列名标定 |
+| 3 | `mcap_snapshot` | `stock_zh_a_spot_em` 列名标定 |
 
 ## 10. 运行顺序（严格串行链，已确认）
 

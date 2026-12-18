@@ -16,6 +16,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from data_pit import (  # noqa: E402
+    CLASSIFICATION_BOUNDARY,
+    CSI2016_INDUSTRIES,
+    CSI2021_INDUSTRIES,
+    MERGE_2021_TO_2016,
     ReconstructError,
     bucket_counts,
     bucket_weights,
@@ -318,13 +322,40 @@ def test_map_to_2016():
         map_to_2016("金属", names)
     with pytest.raises(ValueError, match="为空"):
         map_to_2016("", names)
-    # 未标定：MERGE 里的名字仍可并桶，其余拒绝并提示未标定
-    assert map_to_2016("金融") == "金融地产"
+    # 默认集（CSI2016_INDUSTRIES 已标定冻结）：恒等映射；未知名字拒绝、不再提示未标定
+    assert map_to_2016("金融地产") == "金融地产"
+    assert map_to_2016("电信业务") == "电信业务"
+    with pytest.raises(ValueError, match="未知行业名") as excinfo:
+        map_to_2016("金属")
+    assert "未标定" not in str(excinfo.value)
+    # 防御分支：显式传空集仍提示未标定（不依赖 monkeypatch）
+    assert map_to_2016("金融", frozenset()) == "金融地产"
     with pytest.raises(ValueError, match="未标定"):
-        map_to_2016("金融地产")
+        map_to_2016("金融地产", frozenset())
     # 口径冲突：同一名字两版都有
     with pytest.raises(ValueError, match="口径冲突"):
         map_to_2016("金融", {"金融"})
+
+
+def test_csi_industry_sets_calibrated():
+    """CSI2016_INDUSTRIES 已标定冻结（2026-12-18）；CSI2021_INDUSTRIES 为推导值、待标定。"""
+    assert CSI2016_INDUSTRIES == frozenset({
+        "能源", "原材料", "工业", "可选消费", "主要消费",
+        "医药卫生", "金融地产", "信息技术", "电信业务", "公用事业",
+    })
+    assert CSI2021_INDUSTRIES == frozenset({
+        "能源", "原材料", "工业", "可选消费", "主要消费",
+        "医药卫生", "金融", "房地产", "信息技术", "通信服务", "公用事业",
+    })
+    assert len(CSI2016_INDUSTRIES) == 10
+    assert len(CSI2021_INDUSTRIES) == 11
+    # MERGE 必须是两版之间的唯一差异
+    assert (CSI2016_INDUSTRIES - set(MERGE_2021_TO_2016.values())
+            == CSI2021_INDUSTRIES - set(MERGE_2021_TO_2016.keys()))
+    assert set(MERGE_2021_TO_2016.keys()) <= CSI2021_INDUSTRIES
+    assert set(MERGE_2021_TO_2016.values()) <= CSI2016_INDUSTRIES
+    assert (set(MERGE_2021_TO_2016.keys()) & CSI2016_INDUSTRIES) == frozenset()
+    assert CLASSIFICATION_BOUNDARY == "2021-12"
 
 
 def test_bucket_counts_and_weights():

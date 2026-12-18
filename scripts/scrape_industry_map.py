@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""scrape_industry_map.py — 全市场个股→行业静态标注（骨架，需本机标定）。
+"""scrape_industry_map.py — 全市场个股→行业静态标注（已实现，列名待本机标定）。
 
 对应《个股池预注册计划》§2 生死线与 §4 v1.1“单一口径贯穿”：
 行业归属的取数入口必须是全市场个股→行业映射（东方财富行业板块），
@@ -31,14 +31,16 @@
   1 = 文件缺失 / 前置不满足（crosswalk 未冻结等）
   2 = 未映射板块 / 重复股票 / 覆盖缺口
 
-⚠ 本骨架未经联网验证：沙箱网络受限，akshare 调用未能实际执行。
+⚠ 本脚本未经联网验证：沙箱网络受限，akshare 调用未能实际执行。
 TODO(本机标定)：
-  1. 列名以 akshare 1.20.78 实际返回为准。本脚本按候选列顺序探测，
-     探测不到会列出实际列名并报错，绝不猜测：
-     板块名候选 板块名称/行业名称/板块代码；成分股代码候选 代码/证券代码；
-     名称候选 名称/证券简称。
-  2. src/data_pit.py 的 CSI2016_INDUSTRIES 当前为空集（未标定）——标定后
-     本脚本会校验 crosswalk 的 bucket ⊆ CSI2016_INDUSTRIES；未标定时仅警告。
+  列名以 akshare 1.20.78 实际返回为准。本脚本按候选列顺序探测，
+  探测不到会列出实际列名并报错，绝不猜测：
+  板块名候选 板块名称/行业名称/板块代码；成分股代码候选 代码/证券代码；
+  名称候选 名称/证券简称。
+
+标定记录（2026-12-18）：src/data_pit.py 的 CSI2016_INDUSTRIES 已标定冻结——
+本脚本的 crosswalk bucket ⊆ CSI2016_INDUSTRIES 校验随之从"仅警告"变为"直接拦截"
+（退出 2），这是预期行为。
 """
 import argparse
 import csv
@@ -103,7 +105,8 @@ def load_crosswalk():
         if east in mapping:
             raise SystemExit("[错误] 对照表重复板块名: %s" % east)
         mapping[east] = bucket
-    # bucket 子集校验：CSI2016_INDUSTRIES 标定后才校验；未标定时仅警告。
+    # bucket 子集校验：CSI2016_INDUSTRIES 已标定冻结（2026-12-18），校验生效（越界即拦截）。
+    # 空集分支是保险丝：若有人把冻结常量改空，此处警告，下游 map_to_2016 亦会抛错。
     if CSI2016_INDUSTRIES:
         bad = sorted({b for b in mapping.values() if b not in CSI2016_INDUSTRIES})
         if bad:
