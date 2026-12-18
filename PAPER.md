@@ -656,7 +656,7 @@ python scripts/probe_macro_timing.py  # 宏观择时探针（6.3、6.4）
 python scripts/stress_test.py         # 压力测试（首次加 --refresh 拉行情）
 ```
 
-`data/real_prices.csv` 已缓存 8 只 ETF 行情，主回测不联网可跑。项目的 7 个提交
+`data/real_prices.csv` 已缓存 8 只 ETF 行情，主回测不联网可跑。诊断链的 7 个提交
 （`f9fce85` → `2933b96`）构成完整链条：补真样本外 → μ 消融与动量证伪 → 重采样
 前沿 → 压力测试 → 宏观数据层 → 宏观择时探针，每一步的产物都在 `outputs/`。
 
