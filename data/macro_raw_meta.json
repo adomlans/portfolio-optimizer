@@ -1,0 +1,84 @@
+{
+ "fetched_at": "2026-12-18T10:22:58",
+ "akshare_version": "1.20.78",
+ "start_arg": "20150101",
+ "series": {
+  "cn_10y": {
+   "required": true,
+   "status": "ok",
+   "freq": "daily",
+   "rows": 2989,
+   "range": [
+    "2015-01-04",
+    "2026-12-17"
+   ],
+   "error": null
+  },
+  "cn_10y_2y": {
+   "required": false,
+   "status": "ok",
+   "freq": "daily",
+   "rows": 2989,
+   "range": [
+    "2015-01-04",
+    "2026-12-17"
+   ],
+   "error": null
+  },
+  "cpi": {
+   "required": true,
+   "status": "ok",
+   "freq": "monthly",
+   "rows": 227,
+   "range": [
+    "2008-01-01",
+    "2026-11-01"
+   ],
+   "error": null
+  },
+  "shibor3m": {
+   "required": true,
+   "status": "ok",
+   "freq": "daily",
+   "rows": 2405,
+   "range": [
+    "2015-05-08",
+    "2026-11-13"
+   ],
+   "error": null
+  },
+  "pmi": {
+   "required": false,
+   "status": "ok",
+   "freq": "monthly",
+   "rows": 227,
+   "range": [
+    "2008-01-01",
+    "2026-11-01"
+   ],
+   "error": null
+  },
+  "m2": {
+   "required": false,
+   "status": "ok",
+   "freq": "monthly",
+   "rows": 227,
+   "range": [
+    "2008-01-01",
+    "2026-11-01"
+   ],
+   "error": null
+  },
+  "m1": {
+   "required": false,
+   "status": "ok",
+   "freq": "monthly",
+   "rows": 227,
+   "range": [
+    "2008-01-01",
+    "2026-11-01"
+   ],
+   "error": null
+  }
+ }
+}
