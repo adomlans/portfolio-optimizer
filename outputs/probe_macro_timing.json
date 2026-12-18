@@ -1,0 +1,747 @@
+{
+  "meta": {
+    "caliber": "时序择时：因子 → 等权篮子未来收益（非截面、非可实现策略）",
+    "sample": {
+      "start": "2019-01-03",
+      "end": "2026-12-16",
+      "T": 1927,
+      "n_assets": 8,
+      "basket": "等权逐日再平衡"
+    },
+    "factors": [
+      "cn10y_level",
+      "cn10y_d21",
+      "curve_slope",
+      "shibor_level",
+      "shibor_spread",
+      "cpi_level",
+      "cpi_mom",
+      "pmi_level",
+      "pmi_mom",
+      "m2_level",
+      "m1m2_scissor"
+    ],
+    "horizons": [
+      21,
+      63,
+      126
+    ],
+    "n_tests": 33,
+    "sampling": "不重叠，步长=前瞻期 h，起点 index=126（最长回看预热）",
+    "timing_convention": "采样日 t 用 R 轴第 t 行因子值（d_{t+1} 盘后可用），前瞻=R[t+1:t+1+h]",
+    "bootstrap": {
+      "n_boot": 2000,
+      "seed": 7,
+      "avg_block_rule": "max(2, ceil(126/h)) 个采样日"
+    },
+    "multiplicity": "Bonferroni ×33",
+    "decision_rule": "Bonferroni p<0.05 且前后半段 IC 同号 且 |IC|≥1.96/sqrt(n)",
+    "gap_guard": "样本起点 2019-01-03 晚于 shibor3m 缺口连续起点 2017-03-17",
+    "coverage": {
+      "first_valid": {
+        "cn_10y": "2019-01-03",
+        "cn_10y_2y": "2019-01-03",
+        "cpi": "2019-01-03",
+        "m1": "2019-01-03",
+        "m2": "2019-01-03",
+        "pmi": "2019-01-03",
+        "shibor3m": "2019-01-03"
+      },
+      "joint_first": "2019-01-03"
+    },
+    "nan_frac_main_sample": {
+      "cn_10y": 0.0,
+      "cn_10y_2y": 0.0,
+      "cpi": 0.0,
+      "m1": 0.0,
+      "m2": 0.0,
+      "pmi": 0.0,
+      "shibor3m": 0.0
+    }
+  },
+  "results": [
+    {
+      "factor": "cn10y_level",
+      "horizon": 21,
+      "n_obs": 85,
+      "ic_spearman": 0.0803,
+      "ic_pearson": 0.0114,
+      "t_naive": 0.73,
+      "ci95": [
+        -0.2185,
+        0.3182
+      ],
+      "p_raw": 0.559,
+      "p_bonf": 1.0,
+      "ic_half1": 0.1476,
+      "ic_half2": -0.1802,
+      "half_sign_consistent": false,
+      "spread_per_period": 0.0038,
+      "min_detectable_ic": 0.2126,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "cn10y_d21",
+      "horizon": 21,
+      "n_obs": 85,
+      "ic_spearman": 0.0799,
+      "ic_pearson": 0.0786,
+      "t_naive": 0.73,
+      "ci95": [
+        -0.0815,
+        0.2491
+      ],
+      "p_raw": 0.369,
+      "p_bonf": 1.0,
+      "ic_half1": 0.0255,
+      "ic_half2": 0.1891,
+      "half_sign_consistent": true,
+      "spread_per_period": -0.0053,
+      "min_detectable_ic": 0.2126,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "curve_slope",
+      "horizon": 21,
+      "n_obs": 85,
+      "ic_spearman": 0.053,
+      "ic_pearson": 0.153,
+      "t_naive": 0.48,
+      "ci95": [
+        -0.1839,
+        0.2883
+      ],
+      "p_raw": 0.616,
+      "p_bonf": 1.0,
+      "ic_half1": 0.1743,
+      "ic_half2": -0.0814,
+      "half_sign_consistent": false,
+      "spread_per_period": 0.0108,
+      "min_detectable_ic": 0.2126,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "shibor_level",
+      "horizon": 21,
+      "n_obs": 85,
+      "ic_spearman": 0.0124,
+      "ic_pearson": -0.0068,
+      "t_naive": 0.11,
+      "ci95": [
+        -0.2435,
+        0.256
+      ],
+      "p_raw": 0.932,
+      "p_bonf": 1.0,
+      "ic_half1": 0.0603,
+      "ic_half2": -0.0942,
+      "half_sign_consistent": false,
+      "spread_per_period": -0.0118,
+      "min_detectable_ic": 0.2126,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "shibor_spread",
+      "horizon": 21,
+      "n_obs": 85,
+      "ic_spearman": 0.0295,
+      "ic_pearson": -0.0339,
+      "t_naive": 0.27,
+      "ci95": [
+        -0.2239,
+        0.2558
+      ],
+      "p_raw": 0.903,
+      "p_bonf": 1.0,
+      "ic_half1": -0.0947,
+      "ic_half2": 0.2327,
+      "half_sign_consistent": false,
+      "spread_per_period": 0.0037,
+      "min_detectable_ic": 0.2126,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "cpi_level",
+      "horizon": 21,
+      "n_obs": 85,
+      "ic_spearman": 0.0325,
+      "ic_pearson": 0.0755,
+      "t_naive": 0.3,
+      "ci95": [
+        -0.2316,
+        0.2832
+      ],
+      "p_raw": 0.818,
+      "p_bonf": 1.0,
+      "ic_half1": 0.145,
+      "ic_half2": -0.1691,
+      "half_sign_consistent": false,
+      "spread_per_period": -0.001,
+      "min_detectable_ic": 0.2126,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "cpi_mom",
+      "horizon": 21,
+      "n_obs": 85,
+      "ic_spearman": -0.0719,
+      "ic_pearson": -0.0588,
+      "t_naive": -0.66,
+      "ci95": [
+        -0.2827,
+        0.1333
+      ],
+      "p_raw": 0.502,
+      "p_bonf": 1.0,
+      "ic_half1": -0.1297,
+      "ic_half2": -0.0074,
+      "half_sign_consistent": true,
+      "spread_per_period": -0.0068,
+      "min_detectable_ic": 0.2126,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "pmi_level",
+      "horizon": 21,
+      "n_obs": 85,
+      "ic_spearman": -0.069,
+      "ic_pearson": -0.2309,
+      "t_naive": -0.63,
+      "ci95": [
+        -0.308,
+        0.123
+      ],
+      "p_raw": 0.49,
+      "p_bonf": 1.0,
+      "ic_half1": -0.0223,
+      "ic_half2": -0.1699,
+      "half_sign_consistent": true,
+      "spread_per_period": -0.0169,
+      "min_detectable_ic": 0.2126,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "pmi_mom",
+      "horizon": 21,
+      "n_obs": 85,
+      "ic_spearman": -0.0442,
+      "ic_pearson": -0.1428,
+      "t_naive": -0.4,
+      "ci95": [
+        -0.2605,
+        0.1118
+      ],
+      "p_raw": 0.566,
+      "p_bonf": 1.0,
+      "ic_half1": 0.058,
+      "ic_half2": -0.2561,
+      "half_sign_consistent": false,
+      "spread_per_period": -0.0041,
+      "min_detectable_ic": 0.2126,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "m2_level",
+      "horizon": 21,
+      "n_obs": 85,
+      "ic_spearman": -0.0218,
+      "ic_pearson": -0.0376,
+      "t_naive": -0.2,
+      "ci95": [
+        -0.2293,
+        0.2252
+      ],
+      "p_raw": 0.882,
+      "p_bonf": 1.0,
+      "ic_half1": 0.0326,
+      "ic_half2": -0.0956,
+      "half_sign_consistent": false,
+      "spread_per_period": 0.0024,
+      "min_detectable_ic": 0.2126,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "m1m2_scissor",
+      "horizon": 21,
+      "n_obs": 85,
+      "ic_spearman": 0.1862,
+      "ic_pearson": 0.0306,
+      "t_naive": 1.73,
+      "ci95": [
+        -0.0285,
+        0.3755
+      ],
+      "p_raw": 0.097,
+      "p_bonf": 1.0,
+      "ic_half1": 0.1832,
+      "ic_half2": 0.1747,
+      "half_sign_consistent": true,
+      "spread_per_period": 0.0091,
+      "min_detectable_ic": 0.2126,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "cn10y_level",
+      "horizon": 63,
+      "n_obs": 28,
+      "ic_spearman": 0.0712,
+      "ic_pearson": -0.0623,
+      "t_naive": 0.36,
+      "ci95": [
+        -0.374,
+        0.5098
+      ],
+      "p_raw": 0.778,
+      "p_bonf": 1.0,
+      "ic_half1": 0.1297,
+      "ic_half2": -0.2484,
+      "half_sign_consistent": false,
+      "spread_per_period": -0.0173,
+      "min_detectable_ic": 0.3704,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "cn10y_d21",
+      "horizon": 63,
+      "n_obs": 28,
+      "ic_spearman": 0.0126,
+      "ic_pearson": -0.0034,
+      "t_naive": 0.06,
+      "ci95": [
+        -0.3337,
+        0.3332
+      ],
+      "p_raw": 0.952,
+      "p_bonf": 1.0,
+      "ic_half1": 0.0813,
+      "ic_half2": 0.0198,
+      "half_sign_consistent": true,
+      "spread_per_period": -0.0332,
+      "min_detectable_ic": 0.3704,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "curve_slope",
+      "horizon": 63,
+      "n_obs": 28,
+      "ic_spearman": 0.1111,
+      "ic_pearson": 0.3673,
+      "t_naive": 0.57,
+      "ci95": [
+        -0.3061,
+        0.4613
+      ],
+      "p_raw": 0.582,
+      "p_bonf": 1.0,
+      "ic_half1": 0.1912,
+      "ic_half2": -0.0593,
+      "half_sign_consistent": false,
+      "spread_per_period": 0.0124,
+      "min_detectable_ic": 0.3704,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "shibor_level",
+      "horizon": 63,
+      "n_obs": 28,
+      "ic_spearman": 0.0148,
+      "ic_pearson": -0.1226,
+      "t_naive": 0.08,
+      "ci95": [
+        -0.4349,
+        0.4389
+      ],
+      "p_raw": 0.99,
+      "p_bonf": 1.0,
+      "ic_half1": 0.0681,
+      "ic_half2": -0.1209,
+      "half_sign_consistent": false,
+      "spread_per_period": -0.0241,
+      "min_detectable_ic": 0.3704,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "shibor_spread",
+      "horizon": 63,
+      "n_obs": 28,
+      "ic_spearman": 0.0476,
+      "ic_pearson": -0.0867,
+      "t_naive": 0.24,
+      "ci95": [
+        -0.3377,
+        0.4125
+      ],
+      "p_raw": 0.881,
+      "p_bonf": 1.0,
+      "ic_half1": -0.156,
+      "ic_half2": 0.5033,
+      "half_sign_consistent": false,
+      "spread_per_period": 0.0154,
+      "min_detectable_ic": 0.3704,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "cpi_level",
+      "horizon": 63,
+      "n_obs": 28,
+      "ic_spearman": 0.1425,
+      "ic_pearson": 0.2104,
+      "t_naive": 0.73,
+      "ci95": [
+        -0.3051,
+        0.5349
+      ],
+      "p_raw": 0.566,
+      "p_bonf": 1.0,
+      "ic_half1": 0.5711,
+      "ic_half2": -0.6057,
+      "half_sign_consistent": false,
+      "spread_per_period": 0.0025,
+      "min_detectable_ic": 0.3704,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "cpi_mom",
+      "horizon": 63,
+      "n_obs": 28,
+      "ic_spearman": -0.0581,
+      "ic_pearson": 0.0125,
+      "t_naive": -0.3,
+      "ci95": [
+        -0.3788,
+        0.2815
+      ],
+      "p_raw": 0.747,
+      "p_bonf": 1.0,
+      "ic_half1": 0.1033,
+      "ic_half2": -0.2354,
+      "half_sign_consistent": false,
+      "spread_per_period": -0.0199,
+      "min_detectable_ic": 0.3704,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "pmi_level",
+      "horizon": 63,
+      "n_obs": 28,
+      "ic_spearman": -0.0614,
+      "ic_pearson": -0.0333,
+      "t_naive": -0.31,
+      "ci95": [
+        -0.4563,
+        0.3377
+      ],
+      "p_raw": 0.671,
+      "p_bonf": 1.0,
+      "ic_half1": 0.1518,
+      "ic_half2": -0.2889,
+      "half_sign_consistent": false,
+      "spread_per_period": -0.029,
+      "min_detectable_ic": 0.3704,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "pmi_mom",
+      "horizon": 63,
+      "n_obs": 28,
+      "ic_spearman": 0.0498,
+      "ic_pearson": 0.1035,
+      "t_naive": 0.25,
+      "ci95": [
+        -0.3405,
+        0.3968
+      ],
+      "p_raw": 0.857,
+      "p_bonf": 1.0,
+      "ic_half1": 0.2352,
+      "ic_half2": -0.176,
+      "half_sign_consistent": false,
+      "spread_per_period": 0.01,
+      "min_detectable_ic": 0.3704,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "m2_level",
+      "horizon": 63,
+      "n_obs": 28,
+      "ic_spearman": -0.1261,
+      "ic_pearson": -0.1874,
+      "t_naive": -0.65,
+      "ci95": [
+        -0.4497,
+        0.2261
+      ],
+      "p_raw": 0.45,
+      "p_bonf": 1.0,
+      "ic_half1": 0.0837,
+      "ic_half2": -0.4031,
+      "half_sign_consistent": false,
+      "spread_per_period": -0.0278,
+      "min_detectable_ic": 0.3704,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "m1m2_scissor",
+      "horizon": 63,
+      "n_obs": 28,
+      "ic_spearman": 0.147,
+      "ic_pearson": -0.0471,
+      "t_naive": 0.76,
+      "ci95": [
+        -0.2502,
+        0.4764
+      ],
+      "p_raw": 0.509,
+      "p_bonf": 1.0,
+      "ic_half1": 0.1121,
+      "ic_half2": -0.0945,
+      "half_sign_consistent": false,
+      "spread_per_period": 0.0077,
+      "min_detectable_ic": 0.3704,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "cn10y_level",
+      "horizon": 126,
+      "n_obs": 14,
+      "ic_spearman": 0.1385,
+      "ic_pearson": 0.0177,
+      "t_naive": 0.48,
+      "ci95": [
+        -0.549,
+        0.7054
+      ],
+      "p_raw": 0.699,
+      "p_bonf": 1.0,
+      "ic_half1": 0.3571,
+      "ic_half2": -0.0357,
+      "half_sign_consistent": false,
+      "spread_per_period": 0.0077,
+      "min_detectable_ic": 0.5238,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "cn10y_d21",
+      "horizon": 126,
+      "n_obs": 14,
+      "ic_spearman": 0.0374,
+      "ic_pearson": 0.0427,
+      "t_naive": 0.13,
+      "ci95": [
+        -0.48,
+        0.4731
+      ],
+      "p_raw": 0.926,
+      "p_bonf": 1.0,
+      "ic_half1": -0.1071,
+      "ic_half2": 0.3571,
+      "half_sign_consistent": false,
+      "spread_per_period": -0.0227,
+      "min_detectable_ic": 0.5238,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "curve_slope",
+      "horizon": 126,
+      "n_obs": 14,
+      "ic_spearman": 0.2879,
+      "ic_pearson": 0.3713,
+      "t_naive": 1.04,
+      "ci95": [
+        -0.3214,
+        0.7758
+      ],
+      "p_raw": 0.317,
+      "p_bonf": 1.0,
+      "ic_half1": 0.4286,
+      "ic_half2": -0.0357,
+      "half_sign_consistent": false,
+      "spread_per_period": 0.0364,
+      "min_detectable_ic": 0.5238,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "shibor_level",
+      "horizon": 126,
+      "n_obs": 14,
+      "ic_spearman": 0.2088,
+      "ic_pearson": 0.2075,
+      "t_naive": 0.74,
+      "ci95": [
+        -0.601,
+        0.8199
+      ],
+      "p_raw": 0.592,
+      "p_bonf": 1.0,
+      "ic_half1": 0.6071,
+      "ic_half2": -0.1071,
+      "half_sign_consistent": false,
+      "spread_per_period": 0.0077,
+      "min_detectable_ic": 0.5238,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "shibor_spread",
+      "horizon": 126,
+      "n_obs": 14,
+      "ic_spearman": 0.222,
+      "ic_pearson": 0.3142,
+      "t_naive": 0.79,
+      "ci95": [
+        -0.5139,
+        0.6857
+      ],
+      "p_raw": 0.502,
+      "p_bonf": 1.0,
+      "ic_half1": 0.2143,
+      "ic_half2": 0.3571,
+      "half_sign_consistent": true,
+      "spread_per_period": 0.0858,
+      "min_detectable_ic": 0.5238,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "cpi_level",
+      "horizon": 126,
+      "n_obs": 14,
+      "ic_spearman": 0.1036,
+      "ic_pearson": 0.2861,
+      "t_naive": 0.36,
+      "ci95": [
+        -0.5191,
+        0.7797
+      ],
+      "p_raw": 0.799,
+      "p_bonf": 1.0,
+      "ic_half1": 0.7928,
+      "ic_half2": -0.6667,
+      "half_sign_consistent": false,
+      "spread_per_period": -0.0048,
+      "min_detectable_ic": 0.5238,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "cpi_mom",
+      "horizon": 126,
+      "n_obs": 14,
+      "ic_spearman": -0.1122,
+      "ic_pearson": -0.0308,
+      "t_naive": -0.39,
+      "ci95": [
+        -0.6312,
+        0.405
+      ],
+      "p_raw": 0.676,
+      "p_bonf": 1.0,
+      "ic_half1": 0.2143,
+      "ic_half2": -0.5357,
+      "half_sign_consistent": false,
+      "spread_per_period": -0.0407,
+      "min_detectable_ic": 0.5238,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "pmi_level",
+      "horizon": 126,
+      "n_obs": 14,
+      "ic_spearman": -0.1476,
+      "ic_pearson": -0.1861,
+      "t_naive": -0.52,
+      "ci95": [
+        -0.5413,
+        0.2542
+      ],
+      "p_raw": 0.392,
+      "p_bonf": 1.0,
+      "ic_half1": -0.2143,
+      "ic_half2": -0.1622,
+      "half_sign_consistent": true,
+      "spread_per_period": 0.0075,
+      "min_detectable_ic": 0.5238,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "pmi_mom",
+      "horizon": 126,
+      "n_obs": 14,
+      "ic_spearman": 0.2948,
+      "ic_pearson": 0.1996,
+      "t_naive": 1.07,
+      "ci95": [
+        -0.2082,
+        0.627
+      ],
+      "p_raw": 0.25,
+      "p_bonf": 1.0,
+      "ic_half1": 0.5357,
+      "ic_half2": -0.0714,
+      "half_sign_consistent": false,
+      "spread_per_period": 0.1205,
+      "min_detectable_ic": 0.5238,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "m2_level",
+      "horizon": 126,
+      "n_obs": 14,
+      "ic_spearman": -0.2247,
+      "ic_pearson": -0.4235,
+      "t_naive": -0.8,
+      "ci95": [
+        -0.7316,
+        0.4867
+      ],
+      "p_raw": 0.538,
+      "p_bonf": 1.0,
+      "ic_half1": 0.1071,
+      "ic_half2": -0.6786,
+      "half_sign_consistent": false,
+      "spread_per_period": -0.0475,
+      "min_detectable_ic": 0.5238,
+      "passes_preregistered_rule": false
+    },
+    {
+      "factor": "m1m2_scissor",
+      "horizon": 126,
+      "n_obs": 14,
+      "ic_spearman": -0.1342,
+      "ic_pearson": -0.2265,
+      "t_naive": -0.47,
+      "ci95": [
+        -0.68,
+        0.4202
+      ],
+      "p_raw": 0.542,
+      "p_bonf": 1.0,
+      "ic_half1": -0.0714,
+      "ic_half2": -0.3929,
+      "half_sign_consistent": true,
+      "spread_per_period": 0.0047,
+      "min_detectable_ic": 0.5238,
+      "passes_preregistered_rule": false
+    }
+  ],
+  "summary": {
+    "n_passed": 0,
+    "passed": [],
+    "best_abs_ic": {
+      "factor": "pmi_mom",
+      "horizon": 126,
+      "ic_spearman": 0.2948,
+      "n_obs": 14,
+      "p_bonf": 1.0
+    },
+    "power_floor_by_horizon": {
+      "21": 0.213,
+      "63": 0.37,
+      "126": 0.524
+    },
+    "verdict": "网格内无信号：33 个检验无一通过预注册判据（Bonferroni p<0.05 + 前后半段同号 + 达到功效下限）。功效下限约 {'21': 0.213, '63': 0.37, '126': 0.524}：本探针只能排除强择时信号，不能排除弱信号；但 2.19 夏普的 μ 洞需要强信号才有意义。结合动量探针的负结果，'需外部 alpha 源或换标的池'的结论维持。"
+  },
+  "notes": [
+    "等权篮子含债券/黄金，择时它等价于问'股债混合能否被宏观因子择时'。",
+    "月频因子是阶梯函数，水平值的'择时'实为状态识别；126 日动量捕捉新旧读数之差。",
+    "中位数分组的 spread 用全样本中位数，仅作描述，不参与推断。",
+    "块自举块长覆盖 126 日因子的信息重叠；非重叠前瞻窗间的残余相关靠 Bonferroni 与半段一致性兜底。"
+  ]
+}
