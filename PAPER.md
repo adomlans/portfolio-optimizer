@@ -12,7 +12,7 @@
 
 ## 摘要
 
-均值-方差优化自提出以来就伴随着"误差最大化机器"的批评（Michaud, 1998），但既有实证
+均值-方差优化自提出以来就伴随着"误差最大化机器"的批评（Michaud, 1989; 1998），但既有实证
 通常把 μ 估计噪声、Σ 病态、交易成本等"死因"分开讨论，缺少同一套回测与统计推断框架下的
 统一定量归因。本文提出的研究问题是：**均值-方差的各个死因各自贡献了多少？在什么条件下
 它还值得用？** 以 8 只跨资产 ETF（2019-01-03 至 2026-12-16，1927 个交易日）为样本，
@@ -84,7 +84,8 @@
 ### 2.1 估计误差与 1/N 批评
 
 Markowitz（1952）的均值-方差框架把投资配置写成凸二次规划，但其对输入矩估计的
-敏感性很快成为批评焦点。Michaud（1998）把优化器称为"误差最大化机器"：点估计里的
+敏感性很快成为批评焦点。Michaud 在《Financial Analysts Journal》那篇著名论文里
+把优化器称为"误差最大化机器"（中译见后文参考文献第 2 条）：点估计里的
 每一分误差，都会被优化过程放大成仓位里的某一分极端暴露。DeMiguel、Garlappi 与
 Uppal（2009）用大量真实收益数据集系统比较了样本内最优权重与等权（1/N）组合的
 样本外表现，发现优化权重的样本外业绩几乎从不优于 1/N，并指出原因正是 μ 的估计
@@ -610,30 +611,34 @@ ETF、1927 个交易日的样本上给出归因：μ 估计噪声是首要死因
 ## 参考文献
 
 1. Markowitz, H. (1952). Portfolio Selection. *The Journal of Finance*, 7(1), 77–91.
-2. Michaud, R. O. (1998). *Efficient Asset Management: A Practical Guide to Stock
+2. Michaud, R. O. (1989). The Markowitz Optimization Enigma: Is 'Optimized' Optimal?
+   *Financial Analysts Journal*, 45(1), 31–42. DOI: 10.2469/faj.v45.n1.31.
+3. Michaud, R. O. (1998). *Efficient Asset Management: A Practical Guide to Stock
    Portfolio Optimization and Asset Allocation*. Boston: Harvard Business School Press.
-3. DeMiguel, V., Garlappi, L., & Uppal, R. (2009). Optimal versus Naive
+4. DeMiguel, V., Garlappi, L., & Uppal, R. (2009). Optimal versus Naive
    Diversification: How Inefficient Is the 1/N Portfolio Strategy? *The Review of
    Financial Studies*, 22(5), 1915–1953.
-4. Ledoit, O., & Wolf, M. (2004). A well-conditioned estimator for large-dimensional
+5. Ledoit, O., & Wolf, M. (2004). A well-conditioned estimator for large-dimensional
    covariance matrices. *Journal of Multivariate Analysis*, 88(2), 365–411.
-5. Jobson, J. D., & Korkie, B. M. (1981). Performance Hypothesis Testing with the
+6. Jobson, J. D., & Korkie, B. M. (1981). Performance Hypothesis Testing with the
    Sharpe and Treynor Measures. *The Journal of Finance*, 36(4), 889–908.
-6. Ledoit, O., & Wolf, M. (2008). Robust performance hypothesis testing with the
+7. Ledoit, O., & Wolf, M. (2008). Robust performance hypothesis testing with the
    Sharpe ratio. *Journal of Empirical Finance*, 15(5), 850–859.
-7. Lo, A. W. (2002). The Statistics of Sharpe Ratios. *Financial Analysts Journal*,
+8. Lo, A. W. (2002). The Statistics of Sharpe Ratios. *Financial Analysts Journal*,
    58(4), 36–52.
-8. Bailey, D. H., & López de Prado, M. (2014). The Deflated Sharpe Ratio: Correcting
+9. Bailey, D. H., & López de Prado, M. (2014). The Deflated Sharpe Ratio: Correcting
    for Selection Bias, Backtest Overfitting and Non-Normality. *The Journal of
    Portfolio Management*, 40(5), 94–107.
-9. Bailey, D. H., Borwein, J., López de Prado, M., & Zhu, Q. J. (2017). The
-   Probability of Backtest Overfitting. *Journal of Computational Finance*, 20(4),
-   39–70.
+10. Bailey, D. H., Borwein, J., López de Prado, M., & Zhu, Q. J. (2017). The
+    Probability of Backtest Overfitting. *Journal of Computational Finance*, 20(4),
+    39–70.
 
 > **核对注记（投稿前必做）**：以上卷期页码按学界常见版本给出，尚未逐条核对原件。
-> 特别地，"误差最大化机器"的表述本文采用可验证的 Michaud（1998）专著；早期文献
-> 中常引用的 Michaud（1989）一篇书目信息未能核实，暂不列入，如需引用请先查证。
-> 本文未实现 DSR 与 PBO（文献 8、9 仅作方法定位），若未来出现任何通过预注册判据
+> 唯一已核到原件级信息的是 Michaud（1989）：*Financial Analysts Journal* 45(1), 31–42,
+> DOI 10.2469/faj.v45.n1.31——"优化器会最大化输入误差的影响"这句原始表述出自该文
+> （Michaud 1998 专著是它的展开版），因此本文两处并引（1989; 1998），
+> 不再以"书目未核实"为由回避早期文献。
+> 本文未实现 DSR 与 PBO（文献 9、10 仅作方法定位），若未来出现任何通过预注册判据
 > 的信号，二者为前置条件。
 
 ## 附录 A：复现清单
