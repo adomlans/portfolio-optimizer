@@ -58,6 +58,7 @@ TODO(本机标定)：
 """
 import argparse
 import csv
+import re
 import sys
 from pathlib import Path
 
@@ -124,10 +125,16 @@ def fetch_html(url):
 
 
 def parse_tables(html):
-    """解析页面全部表格。依赖 lxml（pip install lxml；requirements.txt 未含）。"""
+    """解析页面全部表格。依赖 lxml（pip install lxml；requirements.txt 未含）。
+
+    标定记录（2026-12-18）：必须把 HTML 文本包成 StringIO 再喂 read_html；
+    直接传字符串会被 pandas 当成"文件名/URL"交给 lxml，报
+    OSError: Error reading file '<!doctype html>...'。
+    """
     import pandas as pd
+    from io import StringIO
     try:
-        return pd.read_html(html)
+        return pd.read_html(StringIO(html))
     except ImportError as exc:
         raise SystemExit("[错误] pd.read_html 需要 lxml: %s\n  请先 pip install lxml 再运行。" % exc)
     except ValueError:
@@ -135,17 +142,93 @@ def parse_tables(html):
         return []
 
 
+# 2016 版中证一级行业（10 个），2026-12-18 在 2020-01 期月报上逐字标定。
+# 顺序即月报表内顺序；名称用于识别表与并桶映射的合法性校验。
+CSI2016_INDUSTRIES = (
+    "能源", "原材料", "工业", "可选消费", "主要消费",
+    "医药卫生", "金融地产", "信息技术", "电信业务", "公用事业",
+)
+
+# 权重列名（月报表头第一行）。沪深300 是主口径列。
+WEIGHT_COLUMN = "沪深300"
+
+
+def _parse_pct(text):
+    """'37.97%' → 37.97；不可解析返回 None。"""
+    text = str(text).strip().replace("％", "%")
+    if not text.endswith("%"):
+        return None
+    try:
+        return float(text[:-1])
+    except ValueError:
+        return None
+
+
+def _pairs_from(names, values, limit):
+    pairs = []
+    for index, name in enumerate(names):
+        if index >= limit:
+            break
+        name = str(name).strip()
+        value = _parse_pct(values[index])
+        if name and name != "nan" and value is not None:
+            pairs.append((name, value))
+    return pairs
+
+
+def _valid_weight_pairs(pairs):
+    """10 个 2016 行业名 + 合计 ≈ 100 → 认定为权重表。"""
+    if len(pairs) != len(CSI2016_INDUSTRIES):
+        return False
+    if any(name not in CSI2016_INDUSTRIES for name, _ in pairs):
+        return False
+    return abs(sum(value for _, value in pairs) - 100.0) <= 0.5
+
+
 def extract_hs300_weights(tables):
     """从已解析的表格中识别沪深300 行业权重表。
 
-    ★占位实现：直接 return None★
+    标定记录（2026-12-18，2020-01 期，页面共 19 个表）：
+      - 月报里有两张 11×6 的"10 个行业 × 5 个指数"表，长相几乎一样：
+          表 14 = 行业指数月度表现（沪深300 列合计 68.4%，不是权重）
+          表 15 = 行业权重（沪深300 列合计 100.02%）
+      - 因此唯一可靠的判别不是表头，而是**列合计 ≈ 100**。
+      - 关键坑（第一版实现踩中）：这张表**没有 <th> 表头**，read_html 把
+        "沪深300/中证800/…"那一行当成了数据第 0 行，而数据行比表头多一个
+        前导列（行业名列）。于是表头里 沪深300 的位置是第 0 列，但数值实际
+        落在第 1 列——列号整体错位 +1。所以不能只信 header.index()，必须
+        对列号做 ±1 容错，并用"10 个行业名 + 合计 100"来定版式。
 
-    TODO(本机标定)：
-      1. 用 --probe 对示例两期（2020-01、2020-06）打印每表 shape 与前 15 行；
-      2. 确定识别特征（如：表头含"沪深300"、首列为行业名、值为百分比）；
-      3. 在此实现精确识别，返回 [(industry_raw, weight_pct), ...]；
-      4. 识别失败一律 return None——调用方报告跳过，绝不填补、绝不猜测。
+    返回 [(industry_raw, weight_pct), ...]；识别失败一律 None——
+    调用方报告跳过，绝不填补、绝不猜。
     """
+    for table in tables:
+        if table.shape[0] < 10 or table.shape[1] < 2:
+            continue
+        header = [str(x).strip() for x in table.iloc[0].tolist()]
+        if WEIGHT_COLUMN not in header:
+            continue
+        base = header.index(WEIGHT_COLUMN)
+        body = table.iloc[1:].reset_index(drop=True)
+        n_body = len(body)
+        candidates = []
+
+        # 版式 B：行业名在第 0 列，数值列相对表头位置可能整体错位。实测为 +1。
+        names_col0 = body.iloc[:, 0].tolist()
+        for offset in (1, 0, 2):
+            col = base + offset
+            if 0 <= col < table.shape[1]:
+                candidates.append(
+                    _pairs_from(names_col0, body.iloc[:, col].tolist(), n_body))
+
+        # 版式 A：行业名在 index，数值列就在表头位置（表头规整时）。
+        names_index = [str(x).strip() for x in table.index.tolist()][1:]
+        candidates.append(
+            _pairs_from(names_index, body.iloc[:, base].tolist(), n_body))
+
+        for pairs in candidates:
+            if _valid_weight_pairs(pairs):
+                return pairs
     return None
 
 
@@ -157,6 +240,34 @@ def classify_version(month):
     版本列只作溯源。
     """
     return "2016" if month < CLASSIFICATION_BOUNDARY else "2021"
+
+
+# 标题形如「中证指数月度报告（12月）」，括号可能是全角或半角。
+TITLE_RE = re.compile(r"中证指数月度报告\s*[（(]\s*(\d{1,2})\s*月")
+PREV_MONTH_RE = re.compile(r"<title>[^<]*?</title>")
+
+
+def resolve_data_month(report_month, html):
+    """发布月 + 页面标题 → 数据属月。
+
+    标定记录（2026-12-18）：月报在次月 5–9 日刊出，标题写的是**数据属月**。
+    例：URL /html/2020-01/08/ 的标题是「中证指数月度报告（12月）」→ 数据属月 2019-12。
+    所以 report_month 只有 2 个示例期时，绝不能直接把发布月当数据属月。
+
+    返回 (data_month, note)：
+      - 标题缺月或与 report_month−1 不一致 → (None, 原因)，调用方跳过并报告；
+      - 一致 → ("YYYY-MM", "")。
+    """
+    match = TITLE_RE.search(html)
+    if match is None:
+        return None, "标题中未找到「中证指数月度报告（M月）」"
+    month_num = int(match.group(1))
+    year, mon = int(report_month[:4]), int(report_month[5:7])
+    prev_year, prev_mon = (year - 1, 12) if mon == 1 else (year, mon - 1)
+    if month_num != prev_mon:
+        return None, ("标题月 %d 与发布月 %s 的上月（%d）不一致——"
+                      "该期数据属月无法确定，请人工复核" % (month_num, report_month, prev_mon))
+    return "%04d-%02d" % (prev_year, prev_mon), ""
 
 
 def tracked_months():
@@ -230,36 +341,43 @@ def main():
     n_new = n_skip = n_fail = 0
     failed_months = []
     for month, url, note in url_rows:
-        version = classify_version(month)
         try:
             html = fetch_html(url)
         except Exception as exc:  # 网络/HTTP 错误：报告，不中断其余期次
-            print("[跳过] %s 抓取失败: %s" % (month, exc))
+            print("[跳过] 发布月 %s 抓取失败: %s" % (month, exc))
             n_fail += 1
             failed_months.append(month)
             continue
+        data_month, why = resolve_data_month(month, html)
+        if data_month is None:
+            print("[跳过] 发布月 %s：%s" % (month, why))
+            n_fail += 1
+            failed_months.append(month)
+            continue
+        version = classify_version(data_month)
         tables = parse_tables(html)
         weights = extract_hs300_weights(tables)
         if weights is None:
-            print("[跳过] %s：未识别出沪深300 行业权重表（%d 个表）——"
-                  "请先 --probe 标定，绝不填补。" % (month, len(tables)))
+            print("[跳过] 数据属月 %s：未识别出沪深300 行业权重表（%d 个表）——"
+                  "绝不填补。" % (data_month, len(tables)))
             n_fail += 1
-            failed_months.append(month)
+            failed_months.append(data_month)
             continue
         for industry_raw, weight_pct in weights:
-            key = (month, industry_raw)
+            key = (data_month, industry_raw)
             if key in merged and not args.force:
                 n_skip += 1
                 continue
             merged[key] = {
-                "month": month,
+                "month": data_month,
                 "industry_raw": industry_raw,
-                "weight_pct": weight_pct,
+                "weight_pct": "%.2f" % weight_pct,
                 "classification_version": version,
                 "source_url": url,
             }
             n_new += 1
-        print("[完成] %s（%s 版）：%d 个行业" % (month, version, len(weights)))
+        print("[完成] 发布月 %s → 数据属月 %s（%s 版）：%d 个行业"
+              % (month, data_month, version, len(weights)))
 
     # 缺月跟踪：报告 2019-01 ~ 2026-12 中尚无数据的月份。
     have_months = {m for (m, _) in merged}
