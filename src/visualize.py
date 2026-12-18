@@ -136,6 +136,77 @@ def plot_te(rows, bench_equity, save_path=None, dates=None):
     return save_path
 
 
+STRESS_STYLE = {
+    "沪深300买入持有": dict(color="#2e7d32", ls="--", lw=1.5),
+    "等权": dict(color="#78909c", ls="-", lw=1.4),
+    "最小方差": dict(color="#c00000", ls="-", lw=2.2),
+    "最大夏普": dict(color="#ef6c00", ls="-.", lw=1.5),
+}
+
+
+def plot_stress(rows, save_path=None, title="压力测试：固定权重穿越历史窗口"):
+    """rows: stress.stress_table 的长表。上面每个窗口一张净值图，底部汇总回撤。"""
+    keys, arms = [], []
+    for r in rows:
+        if r["window_key"] not in keys:
+            keys.append(r["window_key"])
+        if r["label"] not in arms:
+            arms.append(r["label"])
+    by = {(r["window_key"], r["label"]): r for r in rows}
+
+    h_ratios = [1.0] * len(keys) + [1.5]
+    fig, axes = plt.subplots(len(keys) + 1, 1, dpi=150,
+                             figsize=(9.2, 1.75 * len(keys) + 3.4),
+                             gridspec_kw={"height_ratios": h_ratios})
+    fig.suptitle(title, fontsize=13, y=0.995)
+
+    for ax, key in zip(axes, keys):
+        base = by[(key, arms[0])]
+        for name in arms:
+            r = by[(key, name)]
+            ax.plot(r["dates"], r["equity"], label=name,
+                    **STRESS_STYLE.get(name, dict(color="#1f4e79", lw=1.4)))
+        ax.axhline(1.0, color="#b0bec5", lw=0.9, ls=":")
+        import matplotlib.dates as mdates
+        ax.xaxis.set_major_locator(mdates.AutoDateLocator(minticks=3, maxticks=6))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m"))
+        head = arms[0] if "最小方差" not in arms else "最小方差"
+        h = by[(key, head)]
+        rec = ("未破水" if h["never_underwater"]
+               else (f"修复 {h['recovery_days']} 日" if h["recovered"]
+                     else "3 年内未修复"))
+        ax.set_title(f"{h['window']}   {base['start']} ~ {base['end']}   "
+                     f"（{head}：回撤 {h['mdd']:.1%}，谷底 {h['trough_date']}，{rec}）",
+                     fontsize=9.5, loc="left")
+        ax.grid(alpha=0.3, ls="--")
+        ax.set_ylabel("净值")
+
+    handles, labels_ = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels_, loc="upper center", bbox_to_anchor=(0.5, 0.972),
+               ncol=len(arms), fontsize=9, frameon=False)
+    axes[-1].set_xlabel("交易日")
+
+    ax = axes[-1]
+    width = 0.8 / len(arms)
+    xs = range(len(keys))
+    for i, name in enumerate(arms):
+        vals = [by[(k, name)]["mdd"] for k in keys]
+        ax.bar([x + i * width for x in xs], vals, width=width, label=name,
+               color=STRESS_STYLE.get(name, dict(color="#1f4e79"))["color"])
+    ax.set_xticks([x + width * (len(arms) - 1) / 2 for x in xs])
+    ax.set_xticklabels([by[(k, arms[0])]["window"].split("（")[0] for k in keys],
+                       fontsize=8.5)
+    ax.set_ylabel("窗口内最大回撤")
+    ax.set_title("五个窗口的回撤汇总（越短越好）", fontsize=10, loc="left")
+    ax.grid(axis="y", alpha=0.3, ls="--")
+
+    fig.tight_layout(rect=(0, 0, 1, 0.985))
+    if save_path:
+        fig.savefig(save_path)
+    plt.close(fig)
+    return save_path
+
+
 def plot_weights(weights, labels, save_path=None, title="最优组合权重"):
     """权重条形图，只显示非零权重。"""
     pairs = sorted([(l, w) for l, w in zip(labels, weights) if w > 1e-3],

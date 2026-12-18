@@ -1,0 +1,764 @@
+{
+  "meta": {
+    "caveats": [
+      "固定权重、每日再平衡、零交易成本：思想实验，不是可实现策略",
+      "指数口径为价格指数，不含分红，绝对收益偏低（横向比较不受影响）",
+      "权重由 2019-2026 主回测末期解给出，被倒着用到 2015 年（压力测试要的正是这个）",
+      "十年国债用上证国债指数代理；黄金用 518880 场内价；证券用 399975（2015-05-19 起）"
+    ],
+    "main_backtest": {
+      "span": "2019-01-03 ~ 2026-12-16",
+      "n_days": 1927,
+      "last_rebalance_weight_date": "2026-11-23"
+    },
+    "main_backtest_params": {
+      "window": 250,
+      "rebalance": 21,
+      "fee": 0.0005,
+      "w_max": 0.3,
+      "delta": 0.0,
+      "gamma": 0.001
+    },
+    "index_caliber_span": "2015-05-20 ~ 2026-12-17",
+    "recovery_horizon_days": 756,
+    "weights": {
+      "沪深300ETF": {
+        "minvar": 0.3,
+        "maxsharpe": 0.10000001974344272
+      },
+      "中证500ETF": {
+        "minvar": 0.007829858580372693,
+        "maxsharpe": 1.7486012637846111e-15
+      },
+      "创业板ETF": {
+        "minvar": 0.0,
+        "maxsharpe": 1.7486012637846111e-15
+      },
+      "证券ETF": {
+        "minvar": 0.024912038353237145,
+        "maxsharpe": 1.7486012637846111e-15
+      },
+      "消费ETF": {
+        "minvar": 0.3,
+        "maxsharpe": 1.7486012637846111e-15
+      },
+      "医药ETF": {
+        "minvar": 0.030655276542751332,
+        "maxsharpe": 0.3
+      },
+      "黄金ETF": {
+        "minvar": 0.0366028265236389,
+        "maxsharpe": 0.2999999802565503
+      },
+      "十年国债ETF": {
+        "minvar": 0.3,
+        "maxsharpe": 0.3
+      }
+    },
+    "index_mapping": {
+      "沪深300ETF": {
+        "symbol": "sh000300",
+        "desc": "沪深300指数"
+      },
+      "中证500ETF": {
+        "symbol": "sh000905",
+        "desc": "中证500指数"
+      },
+      "创业板ETF": {
+        "symbol": "sz399006",
+        "desc": "创业板指"
+      },
+      "证券ETF": {
+        "symbol": "sz399975",
+        "desc": "中证全指证券公司指数"
+      },
+      "消费ETF": {
+        "symbol": "sh000932",
+        "desc": "中证主要消费指数"
+      },
+      "医药ETF": {
+        "symbol": "sh000933",
+        "desc": "中证医药卫生指数"
+      },
+      "黄金ETF": {
+        "symbol": "sh518880",
+        "desc": "黄金ETF场内价(2013-07 起)"
+      },
+      "十年国债ETF": {
+        "symbol": "sh000012",
+        "desc": "上证国债指数(代理)"
+      }
+    }
+  },
+  "windows": [
+    {
+      "key": "2015_crash",
+      "name": "2015 股灾（含 2016 熔断）",
+      "start": "2015-06-12",
+      "end": "2016-02-29",
+      "note": "杠杆牛破裂，沪深300 高点起跌 40%+"
+    },
+    {
+      "key": "2018_bear",
+      "name": "2018 全年熊市",
+      "start": "2018-01-24",
+      "end": "2019-01-04",
+      "note": "去杠杆 + 贸易摩擦，全年单边下行"
+    },
+    {
+      "key": "2020_covid",
+      "name": "2020 疫情冲击",
+      "start": "2020-01-20",
+      "end": "2020-03-23",
+      "note": "春节后跳空，全球流动性危机"
+    },
+    {
+      "key": "2024_jan",
+      "name": "2024-01 小微盘流动性",
+      "start": "2024-01-02",
+      "end": "2024-02-08",
+      "note": "雪球敲入 + 量化拥挤，中证500/1000 急跌"
+    },
+    {
+      "key": "2024_sep",
+      "name": "2024-09 暴力反弹（反向压力）",
+      "start": "2024-09-23",
+      "end": "2024-12-31",
+      "note": "政策转向，两周内收复全年跌幅"
+    }
+  ],
+  "table": [
+    {
+      "label": "最小方差",
+      "start": "2015-06-12",
+      "end": "2016-02-29",
+      "n_days": 173,
+      "cum_return": -0.2938667984504425,
+      "mdd": -0.3097884074436519,
+      "trough_date": "2016-01-28",
+      "trough_depth_from_start": -0.3044379437306175,
+      "worst_day": -0.05699911291127267,
+      "ann_vol": 0.30246928641996335,
+      "recovered": true,
+      "never_underwater": false,
+      "recovery_days": 441,
+      "recovery_date": "2017-11-21",
+      "window": "2015 股灾（含 2016 熔断）",
+      "window_key": "2015_crash",
+      "note": "杠杆牛破裂，沪深300 高点起跌 40%+"
+    },
+    {
+      "label": "最大夏普",
+      "start": "2015-06-12",
+      "end": "2016-02-29",
+      "n_days": 173,
+      "cum_return": -0.1641630324021145,
+      "mdd": -0.19406324092903127,
+      "trough_date": "2016-01-28",
+      "trough_depth_from_start": -0.19073584077507977,
+      "worst_day": -0.03528639838705485,
+      "ann_vol": 0.19628042466942167,
+      "recovered": true,
+      "never_underwater": false,
+      "recovery_days": 480,
+      "recovery_date": "2018-01-16",
+      "window": "2015 股灾（含 2016 熔断）",
+      "window_key": "2015_crash",
+      "note": "杠杆牛破裂，沪深300 高点起跌 40%+"
+    },
+    {
+      "label": "等权",
+      "start": "2015-06-12",
+      "end": "2016-02-29",
+      "n_days": 173,
+      "cum_return": -0.36858784684966295,
+      "mdd": -0.38458320389271317,
+      "trough_date": "2016-01-28",
+      "trough_depth_from_start": -0.3798338616889758,
+      "worst_day": -0.06481360281552202,
+      "ann_vol": 0.3774887052889221,
+      "recovered": false,
+      "never_underwater": false,
+      "recovery_days": null,
+      "recovery_date": null,
+      "window": "2015 股灾（含 2016 熔断）",
+      "window_key": "2015_crash",
+      "note": "杠杆牛破裂，沪深300 高点起跌 40%+"
+    },
+    {
+      "label": "沪深300买入持有",
+      "start": "2015-06-12",
+      "end": "2016-02-29",
+      "n_days": 173,
+      "cum_return": -0.4577559223531489,
+      "mdd": -0.46509944021825156,
+      "trough_date": "2016-01-28",
+      "trough_depth_from_start": -0.46222414017287894,
+      "worst_day": -0.08747704438679538,
+      "ann_vol": 0.44958846556655074,
+      "recovered": false,
+      "never_underwater": false,
+      "recovery_days": null,
+      "recovery_date": null,
+      "window": "2015 股灾（含 2016 熔断）",
+      "window_key": "2015_crash",
+      "note": "杠杆牛破裂，沪深300 高点起跌 40%+"
+    },
+    {
+      "label": "最小方差",
+      "start": "2018-01-24",
+      "end": "2019-01-04",
+      "n_days": 230,
+      "cum_return": -0.1943701195634696,
+      "mdd": -0.2132258044212294,
+      "trough_date": "2018-10-29",
+      "trough_depth_from_start": -0.21471166811481912,
+      "worst_day": -0.03269167412867167,
+      "ann_vol": 0.16271456767198622,
+      "recovered": true,
+      "never_underwater": false,
+      "recovery_days": 103,
+      "recovery_date": "2019-04-01",
+      "window": "2018 全年熊市",
+      "window_key": "2018_bear",
+      "note": "去杠杆 + 贸易摩擦，全年单边下行"
+    },
+    {
+      "label": "最大夏普",
+      "start": "2018-01-24",
+      "end": "2019-01-04",
+      "n_days": 230,
+      "cum_return": -0.10519396183720142,
+      "mdd": -0.1384790110401828,
+      "trough_date": "2019-01-03",
+      "trough_depth_from_start": -0.113146670544651,
+      "worst_day": -0.017050024803969804,
+      "ann_vol": 0.1010024855080403,
+      "recovered": true,
+      "never_underwater": false,
+      "recovery_days": 57,
+      "recovery_date": "2019-04-01",
+      "window": "2018 全年熊市",
+      "window_key": "2018_bear",
+      "note": "去杠杆 + 贸易摩擦，全年单边下行"
+    },
+    {
+      "label": "等权",
+      "start": "2018-01-24",
+      "end": "2019-01-04",
+      "n_days": 230,
+      "cum_return": -0.2221389770432618,
+      "mdd": -0.25338991391576404,
+      "trough_date": "2018-10-18",
+      "trough_depth_from_start": -0.2470137776168837,
+      "worst_day": -0.04151283945638491,
+      "ann_vol": 0.1813658116754252,
+      "recovered": true,
+      "never_underwater": false,
+      "recovery_days": 112,
+      "recovery_date": "2019-04-03",
+      "window": "2018 全年熊市",
+      "window_key": "2018_bear",
+      "note": "去杠杆 + 贸易摩擦，全年单边下行"
+    },
+    {
+      "label": "沪深300买入持有",
+      "start": "2018-01-24",
+      "end": "2019-01-04",
+      "n_days": 230,
+      "cum_return": -0.3072913351007701,
+      "mdd": -0.3246196654354251,
+      "trough_date": "2019-01-03",
+      "trough_depth_from_start": -0.3234990175952088,
+      "worst_day": -0.04799003412361902,
+      "ann_vol": 0.219762932045189,
+      "recovered": true,
+      "never_underwater": false,
+      "recovery_days": 362,
+      "recovery_date": "2020-07-03",
+      "window": "2018 全年熊市",
+      "window_key": "2018_bear",
+      "note": "去杠杆 + 贸易摩擦，全年单边下行"
+    },
+    {
+      "label": "最小方差",
+      "start": "2020-01-20",
+      "end": "2020-03-23",
+      "n_days": 40,
+      "cum_return": -0.07668030048030472,
+      "mdd": -0.10203789857081669,
+      "trough_date": "2020-03-23",
+      "trough_depth_from_start": -0.07668030048030472,
+      "worst_day": -0.04997572000609675,
+      "ann_vol": 0.23465701583023024,
+      "recovered": true,
+      "never_underwater": false,
+      "recovery_days": 19,
+      "recovery_date": "2020-04-20",
+      "window": "2020 疫情冲击",
+      "window_key": "2020_covid",
+      "note": "春节后跳空，全球流动性危机"
+    },
+    {
+      "label": "最大夏普",
+      "start": "2020-01-20",
+      "end": "2020-03-23",
+      "n_days": 40,
+      "cum_return": -0.02836009729556599,
+      "mdd": -0.08162422394514424,
+      "trough_date": "2020-03-19",
+      "trough_depth_from_start": -0.03215994778577469,
+      "worst_day": -0.021099959631805647,
+      "ann_vol": 0.14074505513200322,
+      "recovered": true,
+      "never_underwater": false,
+      "recovery_days": 4,
+      "recovery_date": "2020-03-25",
+      "window": "2020 疫情冲击",
+      "window_key": "2020_covid",
+      "note": "春节后跳空，全球流动性危机"
+    },
+    {
+      "label": "等权",
+      "start": "2020-01-20",
+      "end": "2020-03-23",
+      "n_days": 40,
+      "cum_return": -0.06843759194534582,
+      "mdd": -0.12224981795874179,
+      "trough_date": "2020-03-23",
+      "trough_depth_from_start": -0.06843759194534582,
+      "worst_day": -0.053284300953108,
+      "ann_vol": 0.2825930070749821,
+      "recovered": true,
+      "never_underwater": false,
+      "recovery_days": 10,
+      "recovery_date": "2020-04-07",
+      "window": "2020 疫情冲击",
+      "window_key": "2020_covid",
+      "note": "春节后跳空，全球流动性危机"
+    },
+    {
+      "label": "沪深300买入持有",
+      "start": "2020-01-20",
+      "end": "2020-03-23",
+      "n_days": 40,
+      "cum_return": -0.1503174721223589,
+      "mdd": -0.1607946799469896,
+      "trough_date": "2020-03-23",
+      "trough_depth_from_start": -0.1503174721223589,
+      "worst_day": -0.07880889162843929,
+      "ann_vol": 0.3507508001095516,
+      "recovered": true,
+      "never_underwater": false,
+      "recovery_days": 65,
+      "recovery_date": "2020-06-30",
+      "window": "2020 疫情冲击",
+      "window_key": "2020_covid",
+      "note": "春节后跳空，全球流动性危机"
+    },
+    {
+      "label": "最小方差",
+      "start": "2024-01-02",
+      "end": "2024-02-08",
+      "n_days": 28,
+      "cum_return": -0.015683248830978158,
+      "mdd": -0.049200295454188914,
+      "trough_date": "2024-02-02",
+      "trough_depth_from_start": -0.05849724358803343,
+      "worst_day": -0.016263176792898362,
+      "ann_vol": 0.14083256235614208,
+      "recovered": true,
+      "never_underwater": false,
+      "recovery_days": 7,
+      "recovery_date": "2024-02-21",
+      "window": "2024-01 小微盘流动性",
+      "window_key": "2024_jan",
+      "note": "雪球敲入 + 量化拥挤，中证500/1000 急跌"
+    },
+    {
+      "label": "最大夏普",
+      "start": "2024-01-02",
+      "end": "2024-02-08",
+      "n_days": 28,
+      "cum_return": -0.023971208485210505,
+      "mdd": -0.06133440539033064,
+      "trough_date": "2024-02-02",
+      "trough_depth_from_start": -0.06320856366740923,
+      "worst_day": -0.012947323695123195,
+      "ann_vol": 0.1231304958092052,
+      "recovered": true,
+      "never_underwater": false,
+      "recovery_days": 16,
+      "recovery_date": "2024-03-05",
+      "window": "2024-01 小微盘流动性",
+      "window_key": "2024_jan",
+      "note": "雪球敲入 + 量化拥挤，中证500/1000 急跌"
+    },
+    {
+      "label": "等权",
+      "start": "2024-01-02",
+      "end": "2024-02-08",
+      "n_days": 28,
+      "cum_return": -0.035159257260054644,
+      "mdd": -0.09090430456673648,
+      "trough_date": "2024-02-05",
+      "trough_depth_from_start": -0.09875397405538766,
+      "worst_day": -0.02114256224034368,
+      "ann_vol": 0.21280914020395103,
+      "recovered": true,
+      "never_underwater": false,
+      "recovery_days": 19,
+      "recovery_date": "2024-03-11",
+      "window": "2024-01 小微盘流动性",
+      "window_key": "2024_jan",
+      "note": "雪球敲入 + 量化拥挤，中证500/1000 急跌"
+    },
+    {
+      "label": "沪深300买入持有",
+      "start": "2024-01-02",
+      "end": "2024-02-08",
+      "n_days": 28,
+      "cum_return": -0.019288218681417946,
+      "mdd": -0.06104622319239095,
+      "trough_date": "2024-02-02",
+      "trough_depth_from_start": -0.07329464808764508,
+      "worst_day": -0.021749983943656237,
+      "ann_vol": 0.1956598027307391,
+      "recovered": true,
+      "never_underwater": false,
+      "recovery_days": 7,
+      "recovery_date": "2024-02-21",
+      "window": "2024-01 小微盘流动性",
+      "window_key": "2024_jan",
+      "note": "雪球敲入 + 量化拥挤，中证500/1000 急跌"
+    },
+    {
+      "label": "最小方差",
+      "start": "2024-09-23",
+      "end": "2024-12-31",
+      "n_days": 67,
+      "cum_return": 0.16032105950449504,
+      "mdd": -0.08462459911885656,
+      "trough_date": "2024-10-17",
+      "trough_depth_from_start": 0.12424574579571157,
+      "worst_day": -0.052025661408328344,
+      "ann_vol": 0.24588814656376032,
+      "recovered": true,
+      "never_underwater": true,
+      "recovery_days": 0,
+      "recovery_date": "2024-10-17",
+      "window": "2024-09 暴力反弹（反向压力）",
+      "window_key": "2024_sep",
+      "note": "政策转向，两周内收复全年跌幅"
+    },
+    {
+      "label": "最大夏普",
+      "start": "2024-09-23",
+      "end": "2024-12-31",
+      "n_days": 67,
+      "cum_return": 0.09615680272139238,
+      "mdd": -0.05231222461420182,
+      "trough_date": "2024-10-17",
+      "trough_depth_from_start": 0.08222891179884306,
+      "worst_day": -0.03577883721309591,
+      "ann_vol": 0.1628725072302312,
+      "recovered": true,
+      "never_underwater": true,
+      "recovery_days": 0,
+      "recovery_date": "2024-10-17",
+      "window": "2024-09 暴力反弹（反向压力）",
+      "window_key": "2024_sep",
+      "note": "政策转向，两周内收复全年跌幅"
+    },
+    {
+      "label": "等权",
+      "start": "2024-09-23",
+      "end": "2024-12-31",
+      "n_days": 67,
+      "cum_return": 0.22245348471168058,
+      "mdd": -0.10599366075442396,
+      "trough_date": "2024-10-17",
+      "trough_depth_from_start": 0.1784362951911347,
+      "worst_day": -0.05879528972665081,
+      "ann_vol": 0.3253110626783062,
+      "recovered": true,
+      "never_underwater": true,
+      "recovery_days": 0,
+      "recovery_date": "2024-10-17",
+      "window": "2024-09 暴力反弹（反向压力）",
+      "window_key": "2024_sep",
+      "note": "政策转向，两周内收复全年跌幅"
+    },
+    {
+      "label": "沪深300买入持有",
+      "start": "2024-09-23",
+      "end": "2024-12-31",
+      "n_days": 67,
+      "cum_return": 0.22925633776417143,
+      "mdd": -0.1099303211205761,
+      "trough_date": "2024-10-17",
+      "trough_depth_from_start": 0.1834310616828856,
+      "worst_day": -0.07051344706510376,
+      "ann_vol": 0.34095729754074705,
+      "recovered": true,
+      "never_underwater": true,
+      "recovery_days": 0,
+      "recovery_date": "2024-10-17",
+      "window": "2024-09 暴力反弹（反向压力）",
+      "window_key": "2024_sep",
+      "note": "政策转向，两周内收复全年跌幅"
+    }
+  ],
+  "attribution_minvar": {
+    "2015_crash": [
+      {
+        "asset": "沪深300ETF",
+        "weight": 0.3,
+        "window_return": -0.4577559223531489,
+        "contrib": -0.13732677670594465
+      },
+      {
+        "asset": "消费ETF",
+        "weight": 0.3,
+        "window_return": -0.4021469175597616,
+        "contrib": -0.12064407526792847
+      },
+      {
+        "asset": "证券ETF",
+        "weight": 0.024912038353237145,
+        "window_return": -0.5627072166910222,
+        "contrib": -0.01401818376385007
+      },
+      {
+        "asset": "医药ETF",
+        "weight": 0.030655276542751332,
+        "window_return": -0.4493826028904969,
+        "contrib": -0.013775947965109588
+      },
+      {
+        "asset": "中证500ETF",
+        "weight": 0.007829858580372693,
+        "window_return": -0.5292717324650342,
+        "contrib": -0.004144122815790068
+      },
+      {
+        "asset": "创业板ETF",
+        "weight": 0.0,
+        "window_return": -0.5130520970509083,
+        "contrib": -0.0
+      },
+      {
+        "asset": "黄金ETF",
+        "weight": 0.0366028265236389,
+        "window_return": 0.09110080134964194,
+        "contrib": 0.0033345468279654326
+      },
+      {
+        "asset": "十年国债ETF",
+        "weight": 0.3,
+        "window_return": 0.04348263107108363,
+        "contrib": 0.01304478932132509
+      }
+    ],
+    "2018_bear": [
+      {
+        "asset": "消费ETF",
+        "weight": 0.3,
+        "window_return": -0.307819967398007,
+        "contrib": -0.0923459902194021
+      },
+      {
+        "asset": "沪深300ETF",
+        "weight": 0.3,
+        "window_return": -0.3072913351007701,
+        "contrib": -0.09218740053023103
+      },
+      {
+        "asset": "医药ETF",
+        "weight": 0.030655276542751332,
+        "window_return": -0.30594984675028336,
+        "contrib": -0.009378977160342326
+      },
+      {
+        "asset": "证券ETF",
+        "weight": 0.024912038353237145,
+        "window_return": -0.2785278488964821,
+        "contrib": -0.006938696454153802
+      },
+      {
+        "asset": "中证500ETF",
+        "weight": 0.007829858580372693,
+        "window_return": -0.3373909795093555,
+        "contrib": -0.0026417236558516745
+      },
+      {
+        "asset": "创业板ETF",
+        "weight": 0.0,
+        "window_return": -0.2956575551142101,
+        "contrib": -0.0
+      },
+      {
+        "asset": "黄金ETF",
+        "weight": 0.0366028265236389,
+        "window_return": 0.032947139753801036,
+        "contrib": 0.0012059584408584663
+      },
+      {
+        "asset": "十年国债ETF",
+        "weight": 0.3,
+        "window_return": 0.055858606544658684,
+        "contrib": 0.016757581963397605
+      }
+    ],
+    "2020_covid": [
+      {
+        "asset": "沪深300ETF",
+        "weight": 0.3,
+        "window_return": -0.1503174721223589,
+        "contrib": -0.045095241636707674
+      },
+      {
+        "asset": "消费ETF",
+        "weight": 0.3,
+        "window_return": -0.10526632623807886,
+        "contrib": -0.03157989787142366
+      },
+      {
+        "asset": "证券ETF",
+        "weight": 0.024912038353237145,
+        "window_return": -0.11404503877001204,
+        "contrib": -0.002841094379834957
+      },
+      {
+        "asset": "医药ETF",
+        "weight": 0.030655276542751332,
+        "window_return": -0.049875472991212755,
+        "contrib": -0.001528946417246152
+      },
+      {
+        "asset": "中证500ETF",
+        "weight": 0.007829858580372693,
+        "window_return": -0.09276421517428646,
+        "contrib": -0.0007263306861339256
+      },
+      {
+        "asset": "黄金ETF",
+        "weight": 0.0366028265236389,
+        "window_return": -0.019682726204464762,
+        "contrib": -0.0007204434127743053
+      },
+      {
+        "asset": "创业板ETF",
+        "weight": 0.0,
+        "window_return": -0.054570970100558336,
+        "contrib": -0.0
+      },
+      {
+        "asset": "十年国债ETF",
+        "weight": 0.3,
+        "window_return": 0.018562476796903704,
+        "contrib": 0.005568743039071111
+      }
+    ],
+    "2024_jan": [
+      {
+        "asset": "消费ETF",
+        "weight": 0.3,
+        "window_return": -0.034002342373257055,
+        "contrib": -0.010200702711977117
+      },
+      {
+        "asset": "沪深300ETF",
+        "weight": 0.3,
+        "window_return": -0.019288218681417946,
+        "contrib": -0.005786465604425383
+      },
+      {
+        "asset": "医药ETF",
+        "weight": 0.030655276542751332,
+        "window_return": -0.08927928751774938,
+        "contrib": -0.0027368812483964146
+      },
+      {
+        "asset": "证券ETF",
+        "weight": 0.024912038353237145,
+        "window_return": -0.021262821513512442,
+        "contrib": -0.0005297002250426578
+      },
+      {
+        "asset": "中证500ETF",
+        "weight": 0.007829858580372693,
+        "window_return": -0.05138851207049855,
+        "contrib": -0.0004023647821677788
+      },
+      {
+        "asset": "创业板ETF",
+        "weight": 0.0,
+        "window_return": -0.08697787736482498,
+        "contrib": -0.0
+      },
+      {
+        "asset": "黄金ETF",
+        "weight": 0.0366028265236389,
+        "window_return": 0.003012048192771122,
+        "contrib": 0.00011024947748084144
+      },
+      {
+        "asset": "十年国债ETF",
+        "weight": 0.3,
+        "window_return": 0.011138938233494544,
+        "contrib": 0.003341681470048363
+      }
+    ],
+    "2024_sep": [
+      {
+        "asset": "创业板ETF",
+        "weight": 0.0,
+        "window_return": 0.39372471282358057,
+        "contrib": 0.0
+      },
+      {
+        "asset": "黄金ETF",
+        "weight": 0.0366028265236389,
+        "window_return": 0.04679498499028867,
+        "contrib": 0.0017128287177758223
+      },
+      {
+        "asset": "中证500ETF",
+        "weight": 0.007829858580372693,
+        "window_return": 0.2728402828567551,
+        "contrib": 0.0021363008297972763
+      },
+      {
+        "asset": "医药ETF",
+        "weight": 0.030655276542751332,
+        "window_return": 0.16448492815944737,
+        "contrib": 0.005042330959842445
+      },
+      {
+        "asset": "十年国债ETF",
+        "weight": 0.3,
+        "window_return": 0.020234657866994743,
+        "contrib": 0.006070397360098422
+      },
+      {
+        "asset": "证券ETF",
+        "weight": 0.024912038353237145,
+        "window_return": 0.4235456257490151,
+        "contrib": 0.01055138487300529
+      },
+      {
+        "asset": "消费ETF",
+        "weight": 0.3,
+        "window_return": 0.21559276361600155,
+        "contrib": 0.06467782908480046
+      },
+      {
+        "asset": "沪深300ETF",
+        "weight": 0.3,
+        "window_return": 0.22925633776417143,
+        "contrib": 0.06877690132925142
+      }
+    ]
+  }
+}
