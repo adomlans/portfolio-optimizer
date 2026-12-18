@@ -4,3 +4,4 @@ __pycache__/
 pytest-cache-files-*/
 .tmp/
 run_log.txt
+ablation_probe_log.txt

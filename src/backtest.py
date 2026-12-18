@@ -46,8 +46,12 @@ def walk_forward(returns: np.ndarray, strategy: str,
                  fee: float = 0.0, turnover_gamma: float = 0.0,
                  w_max: float = 1.0, sectors=None, sector_caps=None,
                  te_budget: float = 0.05, active_max=None,
-                 bench_idx: int = 0, allow_fallback: bool = False) -> dict:
+                 bench_idx: int = 0, allow_fallback: bool = False,
+                 mu_override=None) -> dict:
     """
+    mu_override: 消融实验钩子（长度 = 调仓期数的 μ 矩阵，第 k 行对应第 k 个调仓日），
+        主流程不用；仅供归因实验喂 oracle μ 等外部 μ。默认 None = 用窗口内样本 μ。
+
     返回:
         daily      逐日组合收益序列（已扣交易成本）
         turnover   每次调仓的换手率列表
@@ -72,9 +76,11 @@ def walk_forward(returns: np.ndarray, strategy: str,
         check_setup(w_ref, w_max=w_max, sectors=sectors,
                     sector_caps=sector_caps, ref_name="基准权重")
 
-    for start in range(window, T, rebalance):
+    for k, start in enumerate(range(window, T, rebalance)):
         train = returns[start - window:start]
         mu = train.mean(axis=0) * 252
+        if mu_override is not None:
+            mu = mu_override[k]
         sigma = np.cov(train, rowvar=False) * 252
 
         if strategy == "equal":
