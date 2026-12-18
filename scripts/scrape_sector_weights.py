@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""scrape_sector_weights.py — 中证指数月度报告行业权重抓取（已实现；2021 版行业名待标定）。
+"""scrape_sector_weights.py — 中证指数月度报告行业权重抓取（已实现；两版行业名集合均已冻结）。
 
 对应《个股池预注册计划》§4 v1.1：行业权重用官方口径的免费源——
 上海证券报电子版（paper.cnstock.com）每月转载《中证指数月度报告》，
@@ -39,7 +39,7 @@
 用法：
   python scripts/scrape_sector_weights.py --probe URL
       结构标定：打印该 URL 每个表的 shape 与前 15 行，不写文件。
-      extract_hs300_weights 已实现；--probe 用于新版式标定（如 2021 版 11 行业表）。
+      extract_hs300_weights 已实现；--probe 用于遇到两个冻结集合（CSI2016/CSI2021）都不符的新版式时标定。
   python scripts/scrape_sector_weights.py
       按 sector_report_urls.csv 全量抓取（识别失败的期次报告跳过）。
   python scripts/scrape_sector_weights.py --months 2020-01,2020-06
@@ -69,12 +69,11 @@
      36 个月”是待验证假设、不是实证边界。2022 起页面无表 → 结构性跳过，绝不
      解析 <P> 文本块。2022 起官方权重的候选路线见 data/README.md §5，决策进
      预注册 v1.2。
-TODO(标定路线变更，2026-12-18)：
-  - CSI2021_INDUSTRIES 为推导值。原路线“2022 年起实际页面逐字标定”被改版堵死
-    （见第 5 条）——不存在可用的 2021 版月报页面。新候选标定源：中证 2021-10-14
-    修订公告（newsDetail id=13844）附带的一级行业名称表；若公告无名称表，保持
-    推导集并注明“无法转正”。标定前若某期行业名与推导集不符，该期将被显式跳过
-    （绝不静默错认）。
+标定完结（2026-12-18，commit 4bab03b）：
+  - CSI2021_INDUSTRIES 已转正冻结：据官方附件《中证行业分类修订方案说明》
+    表 1（2021-10-14 公告 newsDetail id=13844 附件 PDF），11 个一级行业名逐字、
+    与先前推导一致——“若公告无名称表则无法转正”分支未触发。标定前若某期
+    行业名与集合不符，该期仍将被显式跳过（绝不静默错认）。
 """
 import argparse
 import csv
@@ -162,8 +161,8 @@ def parse_tables(html):
         return []
 
 
-# 行业名集合不再在本文件定义——唯一真值在 src/data_pit.py（CSI2016_INDUSTRIES 已冻结、
-# CSI2021_INDUSTRIES 推导待标定），由脚本顶部导入。两处各留一份 = 口径漂移的温床。
+# 行业名集合不再在本文件定义——唯一真值在 src/data_pit.py（CSI2016_INDUSTRIES、
+# CSI2021_INDUSTRIES 均已转正冻结），由脚本顶部导入。两处各留一份 = 口径漂移的温床。
 
 # 权重列名（月报表头第一行）。沪深300 是主口径列。
 WEIGHT_COLUMN = "沪深300"
@@ -227,10 +226,10 @@ def extract_hs300_weights(tables, version):
         对列号做 ±1 容错，并用"10 个行业名 + 合计 100"来定版式。
 
     版本感知（2026-12-18 补丁）：按 version 校验行业名集合——
-    "2016" → CSI2016_INDUSTRIES（已冻结），"2021" → CSI2021_INDUSTRIES（推导值、
-    待标定）。数据属月 ≥ 2021-12 的月报应为 2021 版 11 行业表；若实际页面行业名
-    与推导集不符 → 识别失败、该期显式跳过（绝不静默错认），人工 --probe 标定后
-    修 data_pit.py 重跑。
+    "2016" → CSI2016_INDUSTRIES，"2021" → CSI2021_INDUSTRIES（均已转正冻结；
+    2021 版据 2021-10-14 修订公告附件《修订方案说明》表 1，见 data_pit.py 注释）。
+    数据属月 ≥ 2021-12 的月报应为 2021 版 11 行业表；若实际页面行业名与集合
+    不符 → 识别失败、该期显式跳过（绝不静默错认）。
 
     返回 [(industry_raw, weight_pct), ...]；识别失败一律 None——
     调用方报告跳过，绝不填补、绝不猜。
@@ -357,7 +356,7 @@ def main():
             print(table.head(15).to_string())
             print("-" * 70)
         print("→ extract_hs300_weights 已按「版本行业名集合 + 列合计 ≈ 100」识别；")
-        print("  新版式（如 2021 版 11 行业表）请用本输出标定，并修 src/data_pit.py。")
+        print("  行业名与两个冻结集合（CSI2016/CSI2021）都不符时，请用本输出标定，并修 src/data_pit.py。")
         return 0
 
     months_filter = None
