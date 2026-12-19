@@ -94,6 +94,18 @@ Schema：`stock_code, in_from, in_to, pre_sample`
 - **取数入口 = 全市场个股 → 行业映射，不是当前成分表**——已调出股票仍有行情、
   要参与历史回测，必须打上标签。
 
+**抓取三件套（2026-12-19 新增，应对东财 push2 限流）**：
+
+| 文件 | 内容 | 用途 |
+|---|---|---|
+| `industry_boards.csv` | `board_name, fetched_at, akshare_version, api` | 词表快照；crosswalk 的输入与审计凭据 |
+| `industry_cons_raw.csv` | `board_name, stock_code, stock_name, scraped_at, akshare_version` | 逐板块明细，**每抓完一个板块立即 append** |
+| `industry_scrape_state.json` | `{akshare_version, boards, completed}` | 水位线；被打断后重跑即从水位续抓 |
+
+流程顺序是**先词表后成分**：`--boards-only` 只取板块清单（不要求 crosswalk 已冻结，
+crosswalk 的输入正是这份词表）→ 人工冻结 crosswalk → 全量抓成分（`--restart` 才从头）。
+节流：板块之间 sleep 2~5 秒、不并行；金丝雀：板块数须落在 80~90，否则停下调查。
+
 ## 5. `sector_report_urls.csv` + `sector_weights_monthly.csv` — 官方月报权重
 
 **口径**：上海证券报电子版（`paper.cnstock.com`）每月转载《中证指数月度报告》，
@@ -125,7 +137,7 @@ Schema：`stock_code, in_from, in_to, pre_sample`
 
 **边界月注意**：属月 2021-12（发布月 2022-01）为分类修订生效月（2021-12-13），
 该期已按 2021 版 11 桶入库。**轻复核通过（2026-12-19）**：名册 == CSI2021 的 11 个
-名字、合计 99.99、房地产 1.82（无 31.20 那类荒谬值）、无荒谬值。**完整名册级复核
+名字、合计 99.99、房地产 1.82（无 31.20 那类荒谬值）。**完整名册级复核
 交 `--selfcheck 2021-12`**——解析器不猜月度数据截止日落在修订前后。
 
 **2022 起官方权重的两条候选路线，均已实证否**：① Wayback csindex 快照——本机
@@ -290,7 +302,7 @@ python scripts/build_pit_universe.py --selfcheck 2019-12
 
 | # | 位置 | 内容 |
 |---|---|---|
-| 1 | `scrape_industry_map.py` | akshare 1.20.78 返回列名（板块名/成分股代码/名称；候选列已内置探测） |
+| 1 | `scrape_industry_map.py` | akshare 1.20.78 返回列名（板块名/成分股代码/名称；候选列已内置探测）。**2026-12-19 状态：未标定**——东财 push2 对本机 IP 限流（`Push2RateLimitError`，首次约 5 分钟、反复触发可达 40 分钟以上），按 akshare 自身要求等待期不重复调用；续抓/节流/清单/金丝雀四件套已就位，限流解除后先跑 `--boards-only` 取词表 |
 | 2 | `mcap_snapshot` | `stock_zh_a_spot_em` 列名标定 |
 
 （原第 1 项 `CSI2021_INDUSTRIES` 已于 2026-12-18 转正：据 2021-10-14 公告附件
