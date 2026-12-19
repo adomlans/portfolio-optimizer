@@ -7,7 +7,7 @@
 
 > **数据与可复现性声明**
 > 本文所有数字均可追溯到 `outputs/` 下的 JSON 产物（对照表见附录 B）；全部实验可用
-> `python main.py --source real` 与各探针脚本离线复现，代码附带 60 个 pytest 用例
+> `python main.py --source real` 与各探针脚本离线复现，代码附带 90 个 pytest 用例
 > （含走前无前视测试）。本文是初稿：参考文献的卷期页码尚未逐条核对原件（见文末核对注记）。
 
 ## 摘要
@@ -75,7 +75,7 @@
 2. **带预注册判据的负结果链**。动量探针（重叠校正前后 t 从 2.11 降到 0.72）与
    宏观择时探针（33 检验 0 通过）都按事先写定的判据执行；功效下限随负结果报出，
    使"无信号"的结论可被读者正确解读为"只能排除强信号"。
-3. **统计纪律的工程实现**。60 个测试用例、走前无前视断言、run_manifest 全量留痕、
+3. **统计纪律的工程实现**。90 个测试用例、走前无前视断言、run_manifest 全量留痕、
    以及一个被自己杀掉的假阳性案例（第 6.1 节）——纪律的价值在它证伪你的时候
    才真正体现。
 
@@ -648,7 +648,7 @@ ETF、1927 个交易日的样本上给出归因：μ 估计噪声是首要死因
 ```
 pip install -r requirements.txt
 python main.py --source real          # 主回测 + 2000 次自举 + 出图（约 3 分钟）
-python -m pytest tests -q             # 60 个用例（含走前无前视测试）
+python -m pytest tests -q             # 90 个用例（含走前无前视测试）
 python scripts/ablation_oracle_mu.py  # oracle μ 消融（5.4.1）
 python scripts/resample_frontier.py   # 重采样前沿（5.4.1）
 python scripts/ablation_signal_mu.py  # 动量探针（6.1、6.2）

@@ -63,7 +63,7 @@ min   wᵀΣw + γ·‖w − w_prev‖₁
 | `src/shrinkage.py` | 协方差向对角目标收缩，δ 用验证集选 | 条件数/病态 1.4、2.6 |
 | `src/tuning.py` | 换手惩罚 γ 用验证集选（走前回测口径） | 模型选择 |
 | `src/validate.py` | 约束断言：权重合法、约束集可行性、TE 不超预算 | 约束 2.7 |
-| `tests/` | 60 个 pytest 用例（约束/成本记账/清洗/调参/自举/无前视/压力口径/宏观数据层） | — |
+| `tests/` | 90 个 pytest 用例（约束/成本记账/清洗/调参/自举/无前视/压力口径/宏观数据层） | — |
 | `src/bootstrap.py` | 块状自举：夏普/回撤置信区间与配对显著性检验 | 概率统计 |
 | `src/backtest.py` | 走前滚动回测 + 交易成本 + 换手统计 | 期望方差 3.2 |
 | `src/visualize.py` | 前沿图、权重图、净值曲线、TE 预算图 | — |
@@ -83,7 +83,7 @@ python main.py --source real                        # γ 与 δ 全自动选
 python main.py --source real --fee 0.002            # 改费率
 python main.py --source real --gamma 0.005          # 手动指定 γ（默认 auto）
 streamlit run app.py                                # 交互演示（localhost:8501）
-python -m pytest tests -q                           # 跑测试（60 个用例）
+python -m pytest tests -q                           # 跑测试（90 个用例）
 python scripts/check_app.py                         # 页面回归（10 组策略×数据源）
 python scripts/stress_test.py                       # 压力测试（指数口径；首次加 --refresh 拉行情）
 ```
@@ -131,7 +131,7 @@ python scripts/stress_test.py                       # 压力测试（指数口�
 `allow_fallback=True` 只留给"研究无解边界"这类场景，且回测会返回 `fallbacks` 计数，
 `main.py` 里再断言它必须是 0。
 
-测试覆盖（`python -m pytest tests -q`，60 passed）：
+测试覆盖（`python -m pytest tests -q`，90 passed）：
 
 - 约束断言本身：合法/非法权重、行业上限、基准与上限冲突；
 - 求解器产物：最小方差、风险厌恶、TE 预算下解出的权重都真的满足约束与 TE；
