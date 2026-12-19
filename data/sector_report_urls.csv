@@ -1,3 +1,37 @@
 report_month,url,note
-2020-01,https://paper.cnstock.com/html/2020-01/08/content_1269401.htm,示例期1|数据属月待标定
-2020-06,https://paper.cnstock.com/html/2020-06/05/content_1328726.htm,示例期2|数据属月待标定
+2019-02,https://paper.cnstock.com/html/2019-02/19/content_1120728.htm,数据属月 2019-01|2019-02-19 数据版
+2019-03,https://paper.cnstock.com/html/2019-03/08/content_1127101.htm,数据属月 2019-02|2019-03-08 数据版
+2019-04,https://paper.cnstock.com/html/2019-04/09/content_1140728.htm,数据属月 2019-03|2019-04-09 数据版
+2019-05,https://paper.cnstock.com/html/2019-05/10/content_1157424.htm,数据属月 2019-04|2019-05-10 数据版
+2019-06,https://paper.cnstock.com/html/2019-06/11/content_1169687.htm,数据属月 2019-05|2019-06-11 数据版
+2019-07,https://paper.cnstock.com/html/2019-07/05/content_1179982.htm,数据属月 2019-06|2019-07-05 数据版
+2019-08,https://paper.cnstock.com/html/2019-08/07/content_1193381.htm,数据属月 2019-07|2019-08-07 数据版
+2019-09,https://paper.cnstock.com/html/2019-09/07/content_1224895.htm,数据属月 2019-08|2019-09-07 数据版
+2019-10,https://paper.cnstock.com/html/2019-10/15/content_1235143.htm,数据属月 2019-09|2019-10-15 数据版
+2019-11,https://paper.cnstock.com/html/2019-11/07/content_1245596.htm,数据属月 2019-10|2019-11-07 数据版
+2019-12,https://paper.cnstock.com/html/2019-12/07/content_1256741.htm,数据属月 2019-11|2019-12-07 数据版
+2020-01,https://paper.cnstock.com/html/2020-01/08/content_1269401.htm,数据属月 2019-12|2020-01-08 数据版
+2020-02,https://paper.cnstock.com/html/2020-02/07/content_1278441.htm,数据属月 2020-01|2020-02-07 数据版
+2020-03,https://paper.cnstock.com/html/2020-03/06/content_1287081.htm,数据属月 2020-02|2020-03-06 数据版
+2020-04,https://paper.cnstock.com/html/2020-04/09/content_1300301.htm,数据属月 2020-03|2020-04-09 数据版
+2020-05,https://paper.cnstock.com/html/2020-05/15/content_1318737.htm,数据属月 2020-04|2020-05-15 数据版
+2020-06,https://paper.cnstock.com/html/2020-06/05/content_1328726.htm,数据属月 2020-05|2020-06-05 数据版
+2020-07,https://paper.cnstock.com/html/2020-07/07/content_1342181.htm,数据属月 2020-06|2020-07-07 数据版
+2020-08,https://paper.cnstock.com/html/2020-08/07/content_1354626.htm,数据属月 2020-07|2020-08-07 数据版
+2020-09,https://paper.cnstock.com/html/2020-09/05/node_10.htm,数据属月 2020-08|2020-09-05 第7版：数据为整版图片，无 HTML 正文（不可解析）
+2020-10,https://paper.cnstock.com/html/2020-10/15/content_1379603.htm,数据属月 2020-09|2020-10-15 数据版
+2020-11,https://paper.cnstock.com/html/2020-11/06/content_1389465.htm,数据属月 2020-10|2020-11-06 数据版
+2020-12,https://paper.cnstock.com/html/2020-12/08/content_1402196.htm,数据属月 2020-11|2020-12-08 数据版
+2021-01,https://paper.cnstock.com/html/2021-01/09/content_1416075.htm,数据属月 2020-12|2021-01-09 数据版
+2021-02,https://paper.cnstock.com/html/2021-02/06/content_1428690.htm,数据属月 2021-01|2021-02-06 数据版
+2021-03,https://paper.cnstock.com/html/2021-03/05/content_1436158.htm,数据属月 2021-02|2021-03-05 数据版
+2021-04,https://paper.cnstock.com/html/2021-04/08/content_1449912.htm,数据属月 2021-03|2021-04-08 数据版
+2021-05,https://paper.cnstock.com/html/2021-05/12/content_1467741.htm,数据属月 2021-04|2021-05-12 数据版
+2021-06,https://paper.cnstock.com/html/2021-06/05/content_1479330.htm,数据属月 2021-05|2021-06-05 数据版
+2021-07,https://paper.cnstock.com/html/2021-07/08/content_1491961.htm,数据属月 2021-06|2021-07-08 数据版
+2021-08,https://paper.cnstock.com/html/2021-08/06/content_1504652.htm,数据属月 2021-07|2021-08-06 数据版
+2021-09,https://paper.cnstock.com/html/2021-09/07/content_1517529.htm,数据属月 2021-08|2021-09-07 数据版
+2021-10,https://paper.cnstock.com/html/2021-10/14/content_1527874.htm,数据属月 2021-09|2021-10-14 数据版
+2021-11,https://paper.cnstock.com/html/2021-11/05/content_1537242.htm,数据属月 2021-10|2021-11-05 数据版
+2021-12,https://paper.cnstock.com/html/2021-12/07/content_1546381.htm,数据属月 2021-11|2021-12-07 数据版
+2022-01,https://paper.cnstock.com/html/2022-01/11/content_1556121.htm,数据属月 2021-12|2022-01-11 数据版
