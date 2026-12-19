@@ -41,6 +41,16 @@ Schema：`effective_date, announce_date, announce_id, url, n_changes, adds, remo
 
 当前状态：3 条 seed 行（2018-12-17 / 2019-06-17 / 2019-12-16），URL 已给，名单待录入。
 
+**A1 源形态实测（2026-12-19 浏览器底线确认）**：`/#/about/newsDetail?id=` 是纯前端路由，
+requests 只能取到 19563 字节 SPA 壳（`.pdf` 链接 0 个），**浏览器渲染后正文与名单表格完整可读**。
+两处与原计划不同：
+
+- 附件是 **`.xlsx` 不是 PDF**（2019-12 样例
+  `https://oss-ch.csindex.com.cn/static/html/csindex/public/uploads/indices/info/files/20191213/1576217266220014.xlsx`）。
+  存档规范随之改为 `data/announcements/{生效日}_{公告id}.xlsx`，保留原始文件名于 manifest。
+- 正文已含「沪深300 指数样本股调整名单」表（16 对），**正文对数即可满足三 seed 的
+  24/19/16 断言**；附件覆盖「其他中证指数样本调整名单」，是**追加**证据不是唯一来源。
+
 ## 2. `index_cons_snapshot.csv` — 当前成分快照
 
 抓取 one-liner：
