@@ -40,11 +40,16 @@
   python scripts/scrape_industry_map.py            全量抓取（自动续抓）并写 data/industry_map.csv
   python scripts/scrape_industry_map.py --limit 3  冒烟：只抓前 3 个板块，仅预览不写文件
   python scripts/scrape_industry_map.py --restart  清空水位与明细，从头重抓
+  python scripts/scrape_industry_map.py --boards-only  只取板块词表并落盘（不要求 crosswalk）
 
-退出码：
+退出码（两族，别混）：
   0 = 成功
-  1 = 文件缺失 / 前置不满足（crosswalk 未冻结等）
-  2 = 板块数出合理性区间 / 未映射板块 / 重复股票 / 覆盖缺口
+  1 = 文件 / 前置不满足族：无法定位列（akshare 列名未标定）、crosswalk 文件缺失、
+      crosswalk 为空（未冻结）、crosswalk 行不完整、crosswalk 重复板块名
+  2 = 数据源异常 / 停下调查族（_halt：写 stderr + exit 2）：
+      板块数出合理性区间、板块列表为空、板块清单重复名、代码无法规范化、
+      crosswalk 的 bucket 越出 CSI2016_INDUSTRIES、未映射板块、重复股票、
+      覆盖缺口、最终 0 行（拒绝写空 map）
 
 ⚠ 本脚本未经联网验证：沙箱网络受限，akshare 调用未能实际执行。
 TODO(本机标定)：
@@ -122,48 +127,63 @@ def ak_version():
         return "未安装"
 
 
+def _stop(msg, code):
+    """统一退出：写 stderr + 明确的整数退出码（不让 SystemExit(字符串) 的 1 顶替语义）。"""
+    print(msg, file=sys.stderr)
+    raise SystemExit(code)
+
+
+def _halt(msg):
+    """数据源异常 / 停下调查族：写 stderr 并退出 2（不是 1）。
+
+    Python 里 raise SystemExit(字符串) 只得到退出码 1——文档写的是 2，
+    代码不能靠惯法意外把两类完全不同的结局合并成一个数字。
+    """
+    _stop(msg, 2)
+
+
 def _pick_column(df, candidates, what):
     """从候选列中取第一个存在的列；全都不存在则列出实际列名报错（绝不猜测）。"""
     for name in candidates:
         if name in df.columns:
             return name
-    raise SystemExit(
+    _stop(
         "[错误] 无法在 akshare 返回中定位%s列。\n"
         "  候选: %s\n  实际列: %s\n"
         "  → TODO(本机标定)：按 akshare 1.20.78 实际返回修改本脚本顶部的候选列常量。"
-        % (what, "/".join(candidates), list(df.columns)))
+        % (what, "/".join(candidates), list(df.columns)), 1)
 
 
 def load_crosswalk():
     """读人工冻结表。空表（只有表头）= 未冻结 → 退出 1（三刀规则①）。"""
     if not CROSSWALK_CSV.exists():
-        raise SystemExit(
+        _stop(
             "[错误] 找不到对照表: %s\n"
             "  模板见 data/README.md（表头 eastmoney_industry,csi2016_bucket,note）。"
-            % CROSSWALK_CSV)
+            % CROSSWALK_CSV, 1)
     with open(CROSSWALK_CSV, "r", encoding="utf-8-sig", newline="") as handle:
         rows = list(csv.DictReader(handle))
     if not rows:
-        raise SystemExit(
+        _stop(
             "[错误] 对照表为空（只有表头）——三刀规则①：crosswalk 必须在首次使用前冻结。\n"
-            "  请人工填写 data/industry_crosswalk.csv：每个东财板块名 → 2016 版一级行业桶。")
+            "  请人工填写 data/industry_crosswalk.csv：每个东财板块名 → 2016 版一级行业桶。", 1)
     mapping = {}
     for lineno, row in enumerate(rows, start=2):  # 第 1 行是表头
         east = (row.get("eastmoney_industry") or "").strip()
         bucket = (row.get("csi2016_bucket") or "").strip()
         if not east or not bucket:
-            raise SystemExit("[错误] 对照表第 %d 行不完整: eastmoney_industry=%r, csi2016_bucket=%r"
-                             % (lineno, east, bucket))
+            _stop("[错误] 对照表第 %d 行不完整: eastmoney_industry=%r, csi2016_bucket=%r"
+                  % (lineno, east, bucket), 1)
         if east in mapping:
-            raise SystemExit("[错误] 对照表重复板块名: %s" % east)
+            _stop("[错误] 对照表重复板块名: %s" % east, 1)
         mapping[east] = bucket
     # bucket 子集校验：CSI2016_INDUSTRIES 已标定冻结（2026-12-18），校验生效（越界即拦截）。
     # 空集分支是保险丝：若有人把冻结常量改空，此处警告，下游 map_to_2016 亦会抛错。
     if CSI2016_INDUSTRIES:
         bad = sorted({b for b in mapping.values() if b not in CSI2016_INDUSTRIES})
         if bad:
-            raise SystemExit("[错误] crosswalk 的 bucket 不在 CSI2016_INDUSTRIES 中: %s"
-                             % ", ".join(bad))
+            _halt("[错误] crosswalk 的 bucket 不在 CSI2016_INDUSTRIES 中: %s"
+                  % ", ".join(bad))
     else:
         print("[警告] CSI2016_INDUSTRIES 尚未标定（src/data_pit.py 为空集）——跳过 bucket 子集校验。")
     return mapping
@@ -176,7 +196,7 @@ def fetch_board_names(limit=None):
     col = _pick_column(df, BOARD_NAME_COLUMNS, "板块名称")
     names = [str(x).strip() for x in df[col].tolist() if str(x).strip()]
     if len(names) != len(set(names)):
-        raise SystemExit("[错误] 板块清单出现重复名——接口返回异常，停下调查。")
+        _halt("[错误] 板块清单出现重复名——接口返回异常，停下调查。")
     if limit is not None:
         names = names[:limit]
     return names
@@ -193,8 +213,8 @@ def fetch_board_cons(board):
         try:
             code = normalize_code(row[code_col])
         except ValueError as exc:
-            raise SystemExit("[错误] 板块 %s 中出现无法规范化的代码: %r（%s）"
-                             % (board, row[code_col], exc))
+            _halt("[错误] 板块 %s 中出现无法规范化的代码: %r（%s）"
+                  % (board, row[code_col], exc))
         out.append((code, str(row[name_col]).strip()))
     return out
 
@@ -248,13 +268,13 @@ def build_map(crosswalk, limit=None, restart=False):
     version = ak_version()
     boards = fetch_board_names(limit=limit)
     if not boards:
-        raise SystemExit("[错误] 板块列表为空——akshare 调用异常？")
+        _halt("[错误] 板块列表为空——akshare 调用异常？")
     low, high = BOARD_COUNT_RANGE
     print("板块数: %d（akshare %s；合理性区间 %d~%d）%s"
           % (len(boards), version, low, high, "（--limit 预览）" if limit is not None else ""))
     if limit is None and not (low <= len(boards) <= high):
-        raise SystemExit("[错误] 板块数 %d 不在合理性区间 %d~%d——停下调查"
-                         "（接口部分返回/结构变化），不得静默继续抓成分。" % (len(boards), low, high))
+        _halt("[错误] 板块数 %d 不在合理性区间 %d~%d——停下调查"
+              "（接口部分返回/结构变化），不得静默继续抓成分。" % (len(boards), low, high))
 
     if limit is not None:
         return _preview(crosswalk, boards)
@@ -265,6 +285,10 @@ def build_map(crosswalk, limit=None, restart=False):
     if restart:
         if RAW_CSV.exists():
             RAW_CSV.unlink()
+        if STATE_JSON.exists():
+            STATE_JSON.unlink()  # 与 docstring「--restart 清空水位与明细」对齐：
+            # 只清明细不清水位 → 修好 crosswalk 后不带 --restart 重跑会把全部板块当
+            # “已完成”跳过 → 重建 0 行 → 静默 0 行成功。两处必须同时清。
         print("[--restart] 已清空 %s 与水位，从头重抓。" % RAW_CSV.name)
     else:
         state = load_state()
@@ -389,6 +413,11 @@ def coverage_check(final_rows):
 
 
 def write_map(final_rows):
+    """写 industry_map.csv。空表是硬错误——绝不写 0 行「成功」。"""
+    if not final_rows:
+        _halt("[错误] 最终 0 行——拒绝写出空 industry_map.csv。"
+              " 先查：crosswalk 是否映射到任何板块 / 水位 completed 与明细是否不一致"
+              "（必要时 --restart 重抓），不得留一个「看起来成功」的空表。")
     with open(INDUSTRY_MAP_CSV, "w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=MAP_COLUMNS, lineterminator="\n")
         writer.writeheader()
