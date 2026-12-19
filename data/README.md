@@ -48,8 +48,9 @@ requests 只能取到 19563 字节 SPA 壳（`.pdf` 链接 0 个），**浏览�
 - 附件是 **`.xlsx` 不是 PDF**（2019-12 样例
   `https://oss-ch.csindex.com.cn/static/html/csindex/public/uploads/indices/info/files/20191213/1576217266220014.xlsx`）。
   存档规范随之改为 `data/announcements/{生效日}_{公告id}.xlsx`，保留原始文件名于 manifest。
-- 正文已含「沪深300 指数样本股调整名单」表（16 对），**正文对数即可满足三 seed 的
-  24/19/16 断言**；附件覆盖「其他中证指数样本调整名单」，是**追加**证据不是唯一来源。
+- **2019-12 期（id=11529）已实测**：浏览器渲染后正文表 16/16 对，满足 `n_changes`；
+  其余各期逐期实测确认，正文不齐则走附件补齐并在 `note` 留痕（实测 ≠ 预期，不共句）。
+  正文快照必须随附件一起存档（SPA 是瞬态渲染，`url` 有效 ≠ 内容可用）。
 
 ## 2. `index_cons_snapshot.csv` — 当前成分快照
 

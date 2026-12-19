@@ -148,7 +148,8 @@ def test_empty_map_never_written(sandbox):
 
 
 def test_unmapped_boards_block_write_then_resume_works(sandbox):
-    """破坏链复现：crosswalk 不映射任何板块 → 零抓取、未映射；修好后续抓不出 0 行。"""
+    """破坏链组件②（unmapped 半段）：crosswalk 不映射任何板块 → 零抓取、未映射；
+    修好后续跑不得出 0 行。组件①（restart 清水位）与③（0 行拒写）在另两个测试。"""
     tmp, calls = sandbox
     rows, unmapped, dups = sim.build_map({})
     assert rows == [] and set(unmapped) == set(BOARDS) and not dups

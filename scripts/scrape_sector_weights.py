@@ -52,11 +52,11 @@
   python scripts/scrape_sector_weights.py --force
       覆盖已存在的 (month, industry_raw) 行。
 
-退出码：
+退出码（两族，别混）：
   0 = 成功（含"全部期次识别失败但已逐一报告"的情形——跳过不是错误，
       静默填补才是）
-  1 = 文件缺失 / 前置不满足
-  2 = URL 表 schema 错误 / probe 页面无表格
+  1 = 文件缺失 / 前置不满足（URL 清单缺失、清单为空、缺 lxml）——危险动作是“还没准备好”
+  2 = URL 表 schema 错误（report_month 非法、url 为空）/ probe 页面无表格——危险动作是“源坏了”
 
 标定记录（2026-12-18，已在数据属月 2019-12 / 2020-05 两期上实证）：
   1. fetch_html 编码：实证 utf-8 即可（两期无乱码）；若某期乱码再改 gb18030；
@@ -114,6 +114,21 @@ TRACK_START = (2019, 1)
 TRACK_END = (2026, 12)
 
 
+def _halt(msg):
+    """数据源/清单 schema 异常族：写 stderr 并退出 2（不是 1）。
+
+    与 scrape_industry_map.py 同一纪律：raise SystemExit(字符串) 只得到退出码 1，
+    会让“文件缺失(1)”与“清单 schema 错(2)”在退出码上不可区分。
+    """
+    _stop(msg, 2)
+
+
+def _stop(msg, code):
+    """统一退出：写 stderr + 明确的整数退出码。"""
+    print(msg, file=sys.stderr)
+    raise SystemExit(code)
+
+
 def _valid_month(text):
     """YYYY-MM 格式校验；返回规范化字符串或 None。"""
     text = (text or "").strip()
@@ -125,20 +140,20 @@ def _valid_month(text):
 def load_url_rows(months_filter=None):
     """读 URL 清单并按 --months 过滤。返回 [(report_month, url, note), ...]。"""
     if not URLS_CSV.exists():
-        raise SystemExit("[错误] 找不到 URL 清单: %s\n  模板见 data/README.md。" % URLS_CSV)
+        _stop("[错误] 找不到 URL 清单: %s\n  模板见 data/README.md。" % URLS_CSV, 1)
     with open(URLS_CSV, "r", encoding="utf-8-sig", newline="") as handle:
         rows = list(csv.DictReader(handle))
     if not rows:
-        raise SystemExit("[错误] URL 清单为空: %s" % URLS_CSV)
+        _stop("[错误] URL 清单为空: %s" % URLS_CSV, 1)
     out = []
     for lineno, row in enumerate(rows, start=2):
         month = _valid_month(row.get("report_month"))
         url = (row.get("url") or "").strip()
         if month is None:
-            raise SystemExit("[错误] URL 清单第 %d 行 report_month 非法: %r（须 YYYY-MM）"
-                             % (lineno, row.get("report_month")))
+            _halt("[错误] URL 清单第 %d 行 report_month 非法: %r（须 YYYY-MM）"
+                  % (lineno, row.get("report_month")))
         if not url:
-            raise SystemExit("[错误] URL 清单第 %d 行 url 为空" % lineno)
+            _halt("[错误] URL 清单第 %d 行 url 为空" % lineno)
         if months_filter and month not in months_filter:
             continue
         out.append((month, url, (row.get("note") or "").strip()))
@@ -168,7 +183,7 @@ def parse_tables(html):
     try:
         return pd.read_html(StringIO(html))
     except ImportError as exc:
-        raise SystemExit("[错误] pd.read_html 需要 lxml: %s\n  请先 pip install lxml 再运行。" % exc)
+        _stop("[错误] pd.read_html 需要 lxml: %s\n  请先 pip install lxml 再运行。" % exc, 1)
     except ValueError:
         # read_html 在页面无表格时抛 ValueError("No tables found")。
         return []

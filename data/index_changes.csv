@@ -1,4 +1,4 @@
 effective_date,announce_date,announce_id,url,n_changes,adds,removes,note
-2018-12-17,2018-12-02,,https://www.cs.com.cn/xwzx/hg/201812/t20181202_5899503.html,24,,,seed|中证网镜像仅散文摘要（全页0个6位代码，无名单）|换24只|名单待A1：附件PDF转录
-2019-06-17,2019-06-03,,https://paper.cnstock.com/html/2019-06/03/content_1166950.htm,19,,,seed|上证报仅散文摘要（全页0个6位代码，无名单）|换19只|名单待A1：附件PDF转录
-2019-12-16,2019-12-02,11529,https://www.csindex.com.cn/#/about/newsDetail?id=11529,16,,,seed|官网SPA、正文仅部分名单12/16对、完整名单在附件PDF|名单待A1：附件PDF转录
+2018-12-17,2018-12-02,,https://www.cs.com.cn/xwzx/hg/201812/t20181202_5899503.html,24,,,seed|中证网镜像仅散文摘要（全页0个6位代码，无名单）|换24只|名单待A1：附件xlsx转录
+2019-06-17,2019-06-03,,https://paper.cnstock.com/html/2019-06/03/content_1166950.htm,19,,,seed|上证报仅散文摘要（全页0个6位代码，无名单）|换19只|名单待A1：附件xlsx转录
+2019-12-16,2019-12-02,11529,https://www.csindex.com.cn/#/about/newsDetail?id=11529,16,,,seed|官网SPA：搜索缓存曾示12/16对（截断），浏览器渲染实测16/16对|名单待A1：附件xlsx转录

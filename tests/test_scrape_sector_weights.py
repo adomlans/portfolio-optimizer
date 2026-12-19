@@ -205,3 +205,35 @@ def test_resolve_data_month_plain_month_unchanged():
     html = "<html><head><title>中证指数月度报告（12月）</title></head></html>"
     month, why = s.resolve_data_month("2020-01", html)
     assert month == "2019-12", why
+
+def test_url_row_schema_error_exits_2(monkeypatch):
+    """F5：URL 清单 schema 错（report_month 非法 / url 空）→ exit 2，不是字符串退出码 1。"""
+    import uuid
+    import pytest
+    box = ROOT / ".tmp" / "test_sector_weights_gate" / uuid.uuid4().hex[:12]
+    box.mkdir(parents=True, exist_ok=True)
+    bad = box / "urls.csv"
+    bad.write_text("report_month,url,note\n2020-13,https://example.com/a,\n", encoding="utf-8")
+    monkeypatch.setattr(s, "URLS_CSV", bad)
+    with pytest.raises(SystemExit) as exc:
+        s.load_url_rows()
+    assert exc.value.code == 2
+
+    empty_url = box / "urls2.csv"
+    empty_url.write_text("report_month,url,note\n2020-01,,\n", encoding="utf-8")
+    monkeypatch.setattr(s, "URLS_CSV", empty_url)
+    with pytest.raises(SystemExit) as exc:
+        s.load_url_rows()
+    assert exc.value.code == 2
+
+
+def test_missing_urls_list_still_exits_1(monkeypatch):
+    """前置族保持 1：清单文件缺失是“还没准备”，不是“数据源坏了”。"""
+    import uuid
+    import pytest
+    box = ROOT / ".tmp" / "test_sector_weights_gate" / uuid.uuid4().hex[:12]
+    box.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(s, "URLS_CSV", box / "nope.csv")
+    with pytest.raises(SystemExit) as exc:
+        s.load_url_rows()
+    assert exc.value.code == 1

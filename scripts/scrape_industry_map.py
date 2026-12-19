@@ -46,7 +46,8 @@
   0 = 成功
   1 = 文件 / 前置不满足族：无法定位列（akshare 列名未标定）、crosswalk 文件缺失、
       crosswalk 为空（未冻结）、crosswalk 行不完整、crosswalk 重复板块名
-  2 = 数据源异常 / 停下调查族（_halt：写 stderr + exit 2）：
+  2 = 数据源异常 / 停下调查族（_halt 子集写 stderr + exit 2；
+      main 里的 return 2 报告仍走 stdout——退出码契约一致，消息通道两种）：
       板块数出合理性区间、板块列表为空、板块清单重复名、代码无法规范化、
       crosswalk 的 bucket 越出 CSI2016_INDUSTRIES、未映射板块、重复股票、
       覆盖缺口、最终 0 行（拒绝写空 map）
