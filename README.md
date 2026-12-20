@@ -131,7 +131,10 @@ python scripts/stress_test.py                       # 压力测试（指数口�
 `allow_fallback=True` 只留给"研究无解边界"这类场景，且回测会返回 `fallbacks` 计数，
 `main.py` 里再断言它必须是 0。
 
-测试覆盖（`python -X utf8 -m pytest tests -q -p no:cacheprovider`，115 passed）：
+测试覆盖（规范核验环境 `C:\Users\lenovo\anaconda3\python.exe -X utf8 -m pytest tests -q -p no:cacheprovider`，
+115 passed；命令**写死解释器全路径**——裸 `python` 在本机 PATH 首位指向无 pytest 的解释器，
+同一条命令在不同会话会给出不同结果。输出首部偶有 `Windows fatal exception: code 0xc0000139`
+（anaconda 自带 pyarrow 的 DLL 加载告警，pandas 会回退，与本体无关））：
 
 - 约束断言本身：合法/非法权重、行业上限、基准与上限冲突；
 - 求解器产物：最小方差、风险厌恶、TE 预算下解出的权重都真的满足约束与 TE；
