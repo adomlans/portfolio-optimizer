@@ -8,6 +8,8 @@ pytest==8.3.4
 
 # 名单互证：scripts/verify_pdf_list.py 抽 2023-06 起 PDF 附件里的沪深300 调出/调入
 # （2026-12 本机标定版本 pymupdf 2.2；它只提供词级 bbox，不做 OCR）
+# 注：pymupdf 2.2 的 Requires 直接含 onnxruntime / pymupdf-layout / pymupdf4llm（版面分析链，pip show 可证），
+#     随主包一同装上；本脚本只用 get_text("words")，不触发模型路径。
 pymupdf==2.2
 
 # 可选：仅 --source real 抓取真实行情时需要；离线跑合成数据 demo 可不装
