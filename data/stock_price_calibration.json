@@ -1,0 +1,776 @@
+{
+ "generated_at": "2026-12-22T07:54:42+08:00",
+ "interpreter": "C:\\Users\\lenovo\\AppData\\Local\\Doubao\\User Data\\sandbox_runtime\\bases\\443d029cf52a32ab98529bf54f395ce1\\python\\python.exe",
+ "python": "3.13.16",
+ "akshare_version": "1.20.78",
+ "symbol_sina": "sz000001",
+ "symbol_tx": "sz000001",
+ "calls": [
+  {
+   "id": "C1",
+   "note": "sina daily raw (unadjusted)",
+   "fn": "stock_zh_a_hist_sina",
+   "kwargs": {
+    "symbol": "sz000001",
+    "period": "daily",
+    "adjust": ""
+   },
+   "started_at": "2026-12-22T07:54:42+08:00",
+   "status": "ok",
+   "elapsed_s": 0.475,
+   "rows": 8500,
+   "columns": [
+    "date",
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume",
+    "amount",
+    "outstanding_share",
+    "turnover"
+   ],
+   "dtypes": {
+    "date": "object",
+    "open": "float64",
+    "high": "float64",
+    "low": "float64",
+    "close": "float64",
+    "volume": "float64",
+    "amount": "float64",
+    "outstanding_share": "float64",
+    "turnover": "float64"
+   }
+  },
+  {
+   "id": "C2",
+   "note": "sina daily hfq",
+   "fn": "stock_zh_a_hist_sina",
+   "kwargs": {
+    "symbol": "sz000001",
+    "period": "daily",
+    "adjust": "hfq"
+   },
+   "started_at": "2026-12-22T07:54:43+08:00",
+   "status": "ok",
+   "elapsed_s": 0.411,
+   "rows": 8500,
+   "columns": [
+    "date",
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume",
+    "amount",
+    "outstanding_share",
+    "turnover"
+   ],
+   "dtypes": {
+    "date": "object",
+    "open": "float64",
+    "high": "float64",
+    "low": "float64",
+    "close": "float64",
+    "volume": "float64",
+    "amount": "float64",
+    "outstanding_share": "float64",
+    "turnover": "float64"
+   }
+  },
+  {
+   "id": "C3",
+   "note": "sina daily qfq",
+   "fn": "stock_zh_a_hist_sina",
+   "kwargs": {
+    "symbol": "sz000001",
+    "period": "daily",
+    "adjust": "qfq"
+   },
+   "started_at": "2026-12-22T07:54:43+08:00",
+   "status": "ok",
+   "elapsed_s": 0.283,
+   "rows": 8500,
+   "columns": [
+    "date",
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume",
+    "amount",
+    "outstanding_share",
+    "turnover"
+   ],
+   "dtypes": {
+    "date": "object",
+    "open": "float64",
+    "high": "float64",
+    "low": "float64",
+    "close": "float64",
+    "volume": "float64",
+    "amount": "float64",
+    "outstanding_share": "float64",
+    "turnover": "float64"
+   }
+  },
+  {
+   "id": "C4",
+   "note": "sina hfq-factor",
+   "fn": "stock_zh_a_hist_sina",
+   "kwargs": {
+    "symbol": "sz000001",
+    "period": "daily",
+    "adjust": "hfq-factor"
+   },
+   "started_at": "2026-12-22T07:54:43+08:00",
+   "status": "ok",
+   "elapsed_s": 0.054,
+   "rows": 33,
+   "columns": [
+    "date",
+    "hfq_factor"
+   ],
+   "dtypes": {
+    "date": "datetime64[us]",
+    "hfq_factor": "str"
+   }
+  },
+  {
+   "id": "C5",
+   "note": "tx daily raw",
+   "fn": "stock_zh_a_hist_tx",
+   "kwargs": {
+    "symbol": "sz000001",
+    "adjust": ""
+   },
+   "started_at": "2026-12-22T07:54:43+08:00",
+   "status": "ok",
+   "elapsed_s": 3.132,
+   "rows": 8554,
+   "columns": [
+    "date",
+    "open",
+    "close",
+    "high",
+    "low",
+    "volume",
+    "turnover",
+    "amount"
+   ],
+   "dtypes": {
+    "date": "object",
+    "open": "float64",
+    "close": "float64",
+    "high": "float64",
+    "low": "float64",
+    "volume": "float64",
+    "turnover": "float64",
+    "amount": "float64"
+   }
+  },
+  {
+   "id": "C6",
+   "note": "sina trade calendar",
+   "fn": "calendar_trade_date_hist_sina",
+   "kwargs": {},
+   "started_at": "2026-12-22T07:54:47+08:00",
+   "status": "ok",
+   "elapsed_s": 0.05,
+   "rows": 8797,
+   "columns": [
+    "trade_date"
+   ],
+   "dtypes": {
+    "trade_date": "object"
+   }
+  },
+  {
+   "id": "C7",
+   "note": "sina corp info name history",
+   "fn": "stock_info_change_name",
+   "kwargs": {
+    "symbol": "000001"
+   },
+   "started_at": "2026-12-22T07:54:47+08:00",
+   "status": "ok",
+   "elapsed_s": 0.139,
+   "rows": 3,
+   "columns": [
+    "index",
+    "name"
+   ],
+   "dtypes": {
+    "index": "int64",
+    "name": "str"
+   }
+  }
+ ],
+ "anchors": {
+  "sina_raw": {
+   "rows": 8500,
+   "first_date": "1991-04-03",
+   "first_row": {
+    "date": "1991-04-03",
+    "open": "49.0",
+    "high": "49.0",
+    "low": "49.0",
+    "close": "49.0",
+    "volume": "100.0",
+    "amount": "5000.0",
+    "outstanding_share": "37100000.0",
+    "turnover": "2.6954177897574123e-06"
+   },
+   "last_date": "2026-12-21",
+   "last_row": {
+    "date": "2026-12-21",
+    "open": "11.73",
+    "high": "11.85",
+    "low": "11.7",
+    "close": "11.77",
+    "volume": "107766812.0",
+    "amount": "1270585915.0",
+    "outstanding_share": "19405684991.0",
+    "turnover": "0.0055533629475063755"
+   }
+  },
+  "sina_hfq": {
+   "rows": 8500,
+   "first_date": "1991-04-03",
+   "first_row": {
+    "date": "1991-04-03",
+    "open": "49.0",
+    "high": "49.0",
+    "low": "49.0",
+    "close": "49.0",
+    "volume": "100.0",
+    "amount": "5000.0",
+    "outstanding_share": "37100000.0",
+    "turnover": "2.6954177897574123e-06"
+   },
+   "last_date": "2026-12-21",
+   "last_row": {
+    "date": "2026-12-21",
+    "open": "1806.8",
+    "high": "1825.28",
+    "low": "1802.18",
+    "close": "1812.96",
+    "volume": "107766812.0",
+    "amount": "1270585915.0",
+    "outstanding_share": "19405684991.0",
+    "turnover": "0.0055533629475063755"
+   }
+  },
+  "sina_qfq": {
+   "rows": 8500,
+   "first_date": "1991-04-03",
+   "first_row": {
+    "date": "1991-04-03",
+    "open": "0.32",
+    "high": "0.32",
+    "low": "0.32",
+    "close": "0.32",
+    "volume": "100.0",
+    "amount": "5000.0",
+    "outstanding_share": "37100000.0",
+    "turnover": "2.6954177897574123e-06"
+   },
+   "last_date": "2026-12-21",
+   "last_row": {
+    "date": "2026-12-21",
+    "open": "11.73",
+    "high": "11.85",
+    "low": "11.7",
+    "close": "11.77",
+    "volume": "107766812.0",
+    "amount": "1270585915.0",
+    "outstanding_share": "19405684991.0",
+    "turnover": "0.0055533629475063755"
+   }
+  },
+  "sina_hfq_factor": {
+   "rows": 33,
+   "first_date": "2026-09-24 00:00:00",
+   "first_row": {
+    "date": "2026-09-24T00:00:00",
+    "hfq_factor": "154.0324234714716000"
+   },
+   "last_date": "1900-01-01 00:00:00",
+   "last_row": {
+    "date": "1900-01-01T00:00:00",
+    "hfq_factor": "1.0000000000000000"
+   }
+  },
+  "tx_raw": {
+   "rows": 8554,
+   "first_date": "1991-04-03",
+   "first_row": {
+    "date": "1991-04-03",
+    "open": "49.0",
+    "close": "49.0",
+    "high": "49.0",
+    "low": "49.0",
+    "volume": "100.0",
+    "turnover": "0.0",
+    "amount": "4900.0"
+   },
+   "last_date": "2026-12-21",
+   "last_row": {
+    "date": "2026-12-21",
+    "open": "11.73",
+    "close": "11.77",
+    "high": "11.85",
+    "low": "11.7",
+    "volume": "107766800.0",
+    "turnover": "0.005600000000000001",
+    "amount": "1270585900.0"
+   }
+  },
+  "calendar": {
+   "rows": 8797,
+   "columns": [
+    "trade_date"
+   ],
+   "first_date": "1990-12-19",
+   "last_date": "2026-12-31",
+   "has_2019_01_03": true
+  },
+  "name_history_sample": {
+   "rows": 3,
+   "columns": [
+    "index",
+    "name"
+   ],
+   "all_rows": [
+    {
+     "index": "1",
+     "name": "S深发展A"
+    },
+    {
+     "index": "2",
+     "name": "深发展A"
+    },
+    {
+     "index": "3",
+     "name": "平安银行"
+    }
+   ]
+  },
+  "adjust_compare": {
+   "rows": 8500,
+   "ratio_min": 1.0,
+   "ratio_max": 154.03284356093346,
+   "ratio_unique_round6": 4968,
+   "rows_on_ratio_change": 8189,
+   "sample_rows": [
+    {
+     "date": "2019-01-03",
+     "close_raw": 9.28,
+     "close_hfq": 1087.18,
+     "close_qfq": 7.06,
+     "hfq_over_raw": 117.15301724137933
+    },
+    {
+     "date": "2019-06-17",
+     "close_raw": 12.67,
+     "close_hfq": 1484.33,
+     "close_qfq": 9.64,
+     "hfq_over_raw": 117.1531176006314
+    },
+    {
+     "date": "2021-12-13",
+     "close_raw": 18.27,
+     "close_hfq": 2217.96,
+     "close_qfq": 14.4,
+     "hfq_over_raw": 121.39901477832512
+    },
+    {
+     "date": "2024-06-17",
+     "close_raw": 10.1,
+     "close_hfq": 1370.19,
+     "close_qfq": 8.9,
+     "hfq_over_raw": 135.66237623762376
+    }
+   ]
+  },
+  "suspension_probe": {
+   "window": [
+    "2019-01-01",
+    "2026-12-31"
+   ],
+   "calendar_days": 1941,
+   "raw_rows": 1933,
+   "missing_count": 8,
+   "missing_first10": [
+    "2026-12-22",
+    "2026-12-23",
+    "2026-12-24",
+    "2026-12-25",
+    "2026-12-28",
+    "2026-12-29",
+    "2026-12-30",
+    "2026-12-31"
+   ]
+  },
+  "cross_backend": {
+   "common_days": 8500,
+   "max_abs_close_diff": 28.46,
+   "days_with_diff_gt_0.005": 112,
+   "first5_common": [
+    {
+     "date": "1991-04-03",
+     "close_sina": 49.0,
+     "close_tx": 49.0
+    },
+    {
+     "date": "1991-04-04",
+     "close_sina": 48.76,
+     "close_tx": 48.76
+    },
+    {
+     "date": "1991-04-05",
+     "close_sina": 48.52,
+     "close_tx": 48.52
+    },
+    {
+     "date": "1991-04-08",
+     "close_sina": 48.04,
+     "close_tx": 48.04
+    },
+    {
+     "date": "1991-04-09",
+     "close_sina": 47.8,
+     "close_tx": 47.8
+    }
+   ]
+  },
+  "hfq_event_dates": [
+   "1992-03-23",
+   "1993-05-24",
+   "1994-07-11",
+   "1995-09-25",
+   "1996-05-27",
+   "1997-08-25",
+   "1999-10-18",
+   "2000-11-06",
+   "2002-07-23",
+   "2003-09-29",
+   "2007-06-20",
+   "2008-10-31",
+   "2012-10-19",
+   "2013-06-20",
+   "2014-06-12",
+   "2015-04-13",
+   "2016-06-16",
+   "2017-07-21",
+   "2018-07-12",
+   "2019-06-26",
+   "2020-05-28",
+   "2021-05-14",
+   "2022-07-22",
+   "2023-06-14",
+   "2024-06-14",
+   "2024-10-10",
+   "2025-06-12",
+   "2025-10-15",
+   "2026-06-12",
+   "2026-09-24"
+  ]
+ },
+ "offline_checks": {
+  "cross_backend_sample_window": {
+   "window": [
+    "2019-01-01",
+    "2026-12-21"
+   ],
+   "common_days": 1933,
+   "days_with_abs_close_diff_gt_0.005": 0,
+   "max_abs_close_diff": 0.0,
+   "note": "全量 8500 个共同交易日中 112 天分歧全部落在 1991-2000 年；样本窗口内两后端逐日收盘价完全一致"
+  },
+  "tx_only_dates": {
+   "count": 54,
+   "year_hist": {
+    "1991": 34,
+    "1992": 4,
+    "1993": 9,
+    "1995": 7
+   },
+   "rows_with_zero_volume": 0,
+   "date_min": "1991-04-06",
+   "date_max": "1995-08-19",
+   "sina_only_dates": 0,
+   "note": "腾讯独有 54 天全部在 1991-1995 且成交量非零，属早期不规则交易日记法差异，非停牌；样本窗口内两后端日期集合完全相同"
+  },
+  "ex_dividend_trap": {
+   "window": [
+    "2018-12-01",
+    "2026-12-21"
+   ],
+   "trading_days": 1952,
+   "days_pct_gap_gt_0_5pp": 11,
+   "days_pct_gap_gt_1pp": 10,
+   "top6": [
+    {
+     "date": "2024-06-14",
+     "prev_close_raw": 10.8,
+     "close_raw": 10.18,
+     "pct_raw": -0.057407,
+     "pct_hfq": 0.00982,
+     "gap_pp": 6.7227
+    },
+    {
+     "date": "2026-06-12",
+     "prev_close_raw": 11.3,
+     "close_raw": 11.24,
+     "pct_raw": -0.00531,
+     "pct_hfq": 0.027424,
+     "gap_pp": 3.2733
+    },
+    {
+     "date": "2025-06-12",
+     "prev_close_raw": 11.85,
+     "close_raw": 11.68,
+     "pct_raw": -0.014346,
+     "pct_hfq": 0.016716,
+     "gap_pp": 3.1062
+    },
+    {
+     "date": "2023-06-14",
+     "prev_close_raw": 11.77,
+     "close_raw": 11.47,
+     "pct_raw": -0.025489,
+     "pct_hfq": -0.001306,
+     "gap_pp": 2.4182
+    },
+    {
+     "date": "2024-10-10",
+     "prev_close_raw": 11.68,
+     "close_raw": 11.98,
+     "pct_raw": 0.025685,
+     "pct_hfq": 0.047755,
+     "gap_pp": 2.2071
+    },
+    {
+     "date": "2026-09-24",
+     "prev_close_raw": 11.6,
+     "close_raw": 11.3,
+     "pct_raw": -0.025862,
+     "pct_hfq": -0.00449,
+     "gap_pp": 2.1372
+    }
+   ],
+   "limit_hit_days": {
+    "up_raw_vs_hfq": [
+     3,
+     3
+    ],
+    "down_raw_vs_hfq": [
+     1,
+     1
+    ]
+   },
+   "note": "差异>1pp 的 10 天全部是除权除息日（与 hfq 因子事件日重合）；最大 6.72pp。raw 前收盘在除权日不是涨跌停基准"
+  },
+  "hfq_factor_consistency": {
+   "event_count_rel_gt_0_1pct": 30,
+   "event_dates": [],
+   "year_samples": {
+    "2019": {
+     "ratio_min": 117.152618,
+     "ratio_max": 118.432053,
+     "event_days": [
+      "06-26"
+     ]
+    },
+    "2021": {
+     "ratio_min": 120.451373,
+     "ratio_max": 121.399025,
+     "event_days": [
+      "05-14"
+     ]
+    },
+    "2024": {
+     "ratio_min": 126.629989,
+     "ratio_max": 138.581212,
+     "event_days": [
+      "06-14",
+      "10-10"
+     ]
+    },
+    "2026": {
+     "ratio_min": 145.923698,
+     "ratio_max": 154.032844,
+     "event_days": [
+      "06-12",
+      "09-24"
+     ]
+    }
+   },
+   "note": "hfq_close == raw_close x 分段常数因子；年内 ratio 只在事件日跳变，其余日恒等（误差=2 位小数舍入）"
+  },
+  "suspension": {
+   "window": [
+    "2019-01-01",
+    "2026-12-21"
+   ],
+   "sina_rows_in_window": 1933,
+   "tx_rows_in_window": 1933,
+   "missing_vs_other_backend": 0,
+   "note": "原 suspension_probe 报的 8 个缺失日全部晚于数据末日(2026-12-22..12-31)，属未来日期，非停牌；样本窗口内两后端日期集合一致"
+  }
+ },
+ "exchange_sources": {
+  "sz_name_change": {
+   "fn": "stock_info_sz_change_name",
+   "symbol": "简称变更",
+   "host": "www.szse.cn",
+   "status": "ok",
+   "rows": 7522,
+   "columns": [
+    "变更日期",
+    "证券代码",
+    "证券简称",
+    "变更前简称",
+    "变更后简称"
+   ],
+   "date_range": [
+    "1994-01-03",
+    "2026-12-21"
+   ],
+   "st_episodes": 1569,
+   "st_removals": 726,
+   "note": "带变更日期，可按区间重建逐日简称，深市 ST 状态可精确还原"
+  },
+  "sz_list": {
+   "fn": "stock_info_sz_name_code",
+   "symbol": "A股列表",
+   "host": "www.szse.cn",
+   "status": "ok",
+   "rows": 2905,
+   "columns": [
+    "板块",
+    "A股代码",
+    "A股简称",
+    "A股上市日期",
+    "A股总股本",
+    "A股流通股本",
+    "所属行业"
+   ],
+   "board_hist": {
+    "主板": 1493,
+    "创业板": 1412
+   },
+   "listing_date_range": [
+    "1991-01-29",
+    "2026-12-08"
+   ],
+   "note": "含板块与上市日期，可直接供涨跌停限值表使用；无 60/68 开头代码"
+  },
+  "sh_list_main": {
+   "fn": "stock_info_sh_name_code",
+   "symbol": "主板A股",
+   "host": "www.sse.com.cn",
+   "status": "fail",
+   "error_class": "requests.exceptions.ConnectionError",
+   "error_str": "('Connection aborted.', ConnectionResetError(10054, '远程主机强迫关闭了一个现有的连接。', None, 10054, None))",
+   "retried": false
+  },
+  "sh_list_kcb": {
+   "fn": "stock_info_sh_name_code",
+   "symbol": "科创板",
+   "host": "www.sse.com.cn",
+   "status": "fail",
+   "error_class": "requests.exceptions.ConnectionError",
+   "error_str": "('Connection aborted.', ConnectionResetError(10054, '远程主机强迫关闭了一个现有的连接。', None, 10054, None))",
+   "retried": false
+  },
+  "sh_gap": "沪市官方名单/上市日期源不可达（2 发、同一错误、未重试）；沪市 ST 状态亦无带日期的历史源（新浪 stock_info_change_name 仅给名称列表、无日期）。"
+ },
+ "spec": {
+  "backend": {
+   "primary": "akshare.stock_zh_a_hist_sina（新浪 finance.sina.com.cn）",
+   "cross_check": "akshare.stock_zh_a_hist_tx（腾讯 proxy.finance.qq.com）",
+   "banned": [
+    "stock_zh_a_hist_em",
+    "stock_zh_a_st_em",
+    "stock_zh_a_stop_em"
+   ],
+   "banned_reason": "eastmoney push2 族，任务 5 限流同源，禁止消耗",
+   "symbol_format": "先按 pit_rosters 的 6 位码 + 交易所前缀（60/68→sh，00/30→sz）拼装"
+  },
+  "adjust": {
+   "returns_and_signal": "hfq（后复权）",
+   "limits_absolute_price": "raw（不复权）",
+   "why_hfq_not_qfq": "qfq 以最新为基准，历史值随未来除权改写（实测 1991 close: raw 49.00 / qfq 0.32），点时不可复现；hfq 历史值恒定，仅追加未来",
+   "factor_audit": "hfq-factor 序列随数据存档，可逐事件复核"
+  },
+  "dual_column_duty": {
+   "hfq_close": "收益、波动、信号、限值触达判定（比值口径，除权安全）",
+   "raw_close": "绝对价格锚点、整手金额、交易所报价可比性",
+   "raw_open": "开盘价成交（t+1 开盘）；判定顶板用 hfq_open/hfq_prev_close 比值",
+   "volume_raw": "股；amount 元；outstanding_share 股；turnover 为比例小数"
+  },
+  "limit_rules": {
+   "main_board": 0.1,
+   "chinext_before_2020_08_24": 0.1,
+   "chinext_from_2020_08_24": 0.2,
+   "star_market": 0.2,
+   "star_first_5_days": null,
+   "st_on_main": 0.05,
+   "st_on_chinext_from_2020_08_24": 0.2,
+   "bse": 0.3,
+   "width_source": "深市：szse 列表(板块/上市日期) + szse 简称变更(ST);沪市:代码前缀定板块,上市日期与 ST 待补(见 open_items)",
+   "trigger": "t+1 开盘即顶板 -> 按预注册 §3.2 A 拒单，记拒单率",
+   "eps": "0.003（30bp）：比较 hfq_open/hfq_prev_close 与限值时用",
+   "rounding_note": "绝对涨停价 = 前收盘(除权参考价) x (1+limit) 四舍五入到 0.01；本方案不用绝对价判板，改用比值，规避除权参考价缺失"
+  },
+  "suspension": {
+   "row_rule": "停牌日无行即为停牌，不补 0 价、不插行",
+   "prev_close_rule": "停牌期前收盘沿用最后有效交易日收盘",
+   "calendar": "calendar_trade_date_hist_sina（新浪 klc_td_sh.txt），8797 行 1990-12-19~2026-12-31；日历含未来日期，取用时截到当日"
+  },
+  "throttle": {
+   "per_symbol_sleep_s": [
+    1.0,
+    2.0
+   ],
+   "parallel": false,
+   "note": "新浪明确提示大量抓取会封 IP；300 只逐股单线程，失败即停当日"
+  }
+ },
+ "open_items": [
+  {
+   "id": "OI-1",
+   "topic": "沪市上市日期与板块",
+   "status": "缺口",
+   "detail": "sse.com.cn 连接重置（2 发，未重试）。影响：沪市新股豁免期判定与科创板上市日边界；沪深300 成分绝大多数早于样本起点上市，实际影响面待核",
+   "candidate": [
+    "新浪公司资料页逐股(含上市日期待验证)",
+    "sse 官方 CSV/JSON 直链",
+    "改日重试单发"
+   ]
+  },
+  {
+   "id": "OI-2",
+   "topic": "沪市 ST 状态历史",
+   "status": "缺口",
+   "detail": "新浪 stock_info_change_name 无日期，仅名称序列；沪市无交易所级带日期源",
+   "candidate": [
+    "上交所风险警示公告集合逐条",
+    "对沪深300池核查确认沪市 ST 未触发后降级为声明性假设"
+   ]
+  },
+  {
+   "id": "OI-3",
+   "topic": "涨跌停判定口径",
+   "status": "待裁决",
+   "detail": "除权日 raw 前收盘失真（最大 6.72pp）。本标定采用 hfq 比值判限值 + raw 记价格；若坚持纯 raw 判板，须引入除权参考价（需分红数据）",
+   "candidate": [
+    "A: hfq 比值判板（本文件采用）",
+    "B: raw + 除权参考价修正"
+   ]
+  }
+ ],
+ "spec_commit_ref": null
+}
