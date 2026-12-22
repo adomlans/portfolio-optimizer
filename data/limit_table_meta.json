@@ -1,0 +1,38 @@
+{
+ "generated_at": "2026-12-22T19:27:31+08:00",
+ "task": "任务 4 涨跌停限值表",
+ "semantics": "一行 = 该股该日限价生效、不可交易（v4 保守超集）；缺行 = 可交易",
+ "source": {
+  "probe_file": "data/probe_limit_days.csv",
+  "probe_version": "v4",
+  "probe_sha256": "abf74e48611c3ed9424ac7454bf1888e43c4dc8478f1ba6bcc1d040d9b91153a",
+  "spec_eps": 0.0485,
+  "spec_commit_ref": "3fb676f5577e2b053d1cb1a3b7a7b460bcdd09aa",
+  "note": "本表不重算判据，只做消费、成员区间标注与版本书写"
+ },
+ "coverage": {
+  "codes_total": 549,
+  "rows": 20868,
+  "rows_in_membership": 8861,
+  "rows_outside_membership": 12007,
+  "date_range": [
+   "2018-12-04",
+   "2026-12-21"
+  ]
+ },
+ "by_board": {
+  "创业板": 2724,
+  "沪主板": 9424,
+  "深主板": 7628,
+  "科创板": 1092
+ },
+ "by_membership": {
+  "in": 8861,
+  "out": 12007
+ },
+ "backtest_contract": {
+  "reject_rule": "t+1 开盘下单前查本表：命中 -> 拒单（不区分买卖方向，保守）",
+  "scope": "策略范围 = in_membership=1 且落在该股成员区间内的行；549 码全表为数据资产",
+  "known_bias": "保守多含（§11.11.7）：把部分可交易日标为不可交易 -> 低估可实现收益"
+ }
+}
