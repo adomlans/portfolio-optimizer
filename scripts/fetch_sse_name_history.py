@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PIT = ROOT / "data" / "pit_rosters.csv"
 OUT = ROOT / "data" / "sse_name_history.csv"
 LOG = ROOT / "data" / "sse_name_history_log.csv"
-SLEEP = 2.0  # 2026-12-22 首跑 56 码后遇一次 XMLSyntaxError（空文档，软限流迹象）→ 节奏放到 2.0s 并加抖动
+SLEEP = 2.0  # 首跑至第 52 码（600236）遇一次 XMLSyntaxError（空文档，软限流迹象）→ 节奏放到 2.0s 并加抖动
 LOG_COLS = ["ts", "stock_code", "status", "rows", "names", "has_st", "elapsed_s", "error"]
 
 

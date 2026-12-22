@@ -964,7 +964,8 @@
     "data/probe_report.json（判定、对照、分区命中、sanity band）"
    ],
    "artifacts_policy": "过门后两个产物必须入仓（noBOM、LF）——门证据；缓存 data/prices/ 仍不入仓",
-   "stop_rule": "任一 gate 条件不满足 -> 停下游（不生成限值表、不进回测），全量落盘、报导师"
+   "stop_rule": "任一 gate 条件不满足 -> 停下游（不生成限值表、不进回测），全量落盘、报导师",
+   "positive_control_note": "报告与 probe_report.json 里的 52/4/4 是下界：对照在窗口起点重置 prev，窗口第 1 日（ST 授予日）无法算比值。全表口径（probe_limit_days.csv）窗口内为 53/5/5（002450 2019-01-23、000792 2019-04-30、002024 2022-05-06 三天均在表内）。门条件『各 >=1』不受影响。"
   }
  }
 }

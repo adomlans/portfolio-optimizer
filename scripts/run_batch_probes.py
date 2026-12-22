@@ -31,7 +31,6 @@ PROBES = SPEC["batch_probes"]
 PST = PROBES["p_st"]
 EPS = float(PST["eps"])
 CONTROL = PST["positive_control"]
-BAND = PROBES.get("p_st_v1_superseded", {}).get("band", [0.045, 0.055])
 SANITY = (0.01, 0.04)  # 导师建议默认值，见 spec.p_st.gate_semantics
 OUT_CSV = ROOT / "data" / "probe_limit_days.csv"
 OUT_JSON = ROOT / "data" / "probe_report.json"
@@ -129,16 +128,17 @@ def main() -> int:
         df = data[c]
         if len(df) < 2:
             continue
+        b = board(c)
+        stat = per_board.setdefault(b, {"codes": 0, "stock_days": 0, "limit_days": 0})
+        stat["codes"] += 1
+        stat["stock_days"] += len(df)  # 与命中无关，按板块全量累计
         f = limit_days(df)
         if f.empty:
             continue
         f["stock_code"] = c
-        f["board"] = board(c)
+        f["board"] = b
         all_flags.append(f)
-        per_board.setdefault(board(c), {"codes": 0, "stock_days": 0, "limit_days": 0})
-        per_board[board(c)]["codes"] += 1
-        per_board[board(c)]["stock_days"] += len(df)
-        per_board[board(c)]["limit_days"] += len(f)
+        stat["limit_days"] += len(f)
     flags = pd.concat(all_flags, ignore_index=True) if all_flags else pd.DataFrame()
     total_days = sum(len(data[c]) for c in codes)
     total_flags = int(len(flags))
