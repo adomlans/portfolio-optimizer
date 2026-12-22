@@ -285,12 +285,12 @@ def test_build_membership_reentry():
     rosters = [(D1, frozenset([A]))]
     events = [
         {"effective_date": D1, "adds": [A], "removes": ["900010"]},
-        {"effective_date": D2, "adds": ["900011"], "removes": [A]},
-        {"effective_date": D3, "adds": [A], "removes": ["900011"]},
+        {"effective_date": D2, "adds": ["910001"], "removes": [A]},
+        {"effective_date": D3, "adds": [A], "removes": ["910001"]},
     ]
     rows = build_membership(rosters, events)
     assert [r for r in rows if r[0] == A] == [(A, D1, D2, "no"), (A, D3, None, "no")]
-    assert ("900011", D2, D3, "no") in rows
+    assert ("910001", D2, D3, "no") in rows
 
 
 def test_build_membership_three_intervals_synthetic():
