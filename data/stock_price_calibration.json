@@ -778,5 +778,55 @@
    "monitor": "A 的正确性依赖 akshare hfq 因子（分红/送股）数据质量。首次正式回测前抽查 1–3 个已知除权事件：取交易所披露的除权参考价，手核 hfq_open/hfq_prev_close ≈ open/ref。候选样本 2024-06-14：由比值反推 ref=10.081，前收 10.80，差 0.719 元/股——该差额须与交易所除权公告核对后才算定论"
   }
  ],
- "spec_commit_ref": "3fb676f5577e2b053d1cb1a3b7a7b460bcdd09aa"
+ "spec_commit_ref": "3fb676f5577e2b053d1cb1a3b7a7b460bcdd09aa",
+ "batch_probes": {
+  "pinned_at": "2026-12-22",
+  "purpose": "549 码批量取数完成后、任何下游消费之前立即执行的验收门（前置③ 的 OI-1/OI-2 承诺落地）",
+  "P-LIST": {
+   "question": "新股/首 5 日无涨跌幅限制窗口是否落在任何成员区间内（沪市无上市日源，用价格首行替代）",
+   "input": "每只沪市股（60x/688）的 hfq 日线首行日期 first_row + pit_rosters 首次纳入日 first_in",
+   "rule": "first_row <= first_in 减 5 个交易日（日历取 C6 新浪日历，8797 行至 2026-12-31，用时截当日）",
+   "violation": "first_row 晚于该上界 -> 入 P-LIST 违例清单，停报",
+   "rationale_anchor": "深市 30 只晚上市成分股最小间隔 140 天（001289）,比阈值宽约 20 倍"
+  },
+  "P-ST": {
+   "question": "沪主板是否存在未建模的 ST 5% 限值窗口",
+   "input": "hfq 日线: r = hfq_open / hfq_prev_close - 1",
+   "band": [
+    0.045,
+    0.055
+   ],
+   "violation": "同一股票 band 命中 >= 2 个交易日, 或 band 命中日与 |r| >= 0.095 的日共存 -> 入个案清单",
+   "positive_control": [
+    {
+     "code": "002450",
+     "window": [
+      "2019-01-23",
+      "2019-06-17"
+     ]
+    },
+    {
+     "code": "000792",
+     "window": [
+      "2019-04-30",
+      "2019-06-17"
+     ]
+    },
+    {
+     "code": "002024",
+     "window": [
+      "2022-05-06",
+      "2022-06-13"
+     ]
+    }
+   ],
+   "control_rule": "三案在窗口内必须检出 band 命中; 若未检出, 先查窗口内可交易日数与 max|r|, 记为『现象未显现』并停报——不得直接宣布探针失效",
+   "outputs": [
+    "data/probe_pst_candidates.csv（band 命中全量）",
+    "data/probe_report.json（判定与对照结果）"
+   ]
+  },
+  "stop_rule": "任一探针违例 -> 停止下游消费, 全量落盘日志, 报导师裁决",
+  "downstream_gate": "探针结果与批量日志一并交付核验; 未核验前不得生成限值表、不得进入回测"
+ }
 }
