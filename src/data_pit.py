@@ -435,56 +435,66 @@ def roster_at(rosters, when):
 def build_membership(rosters, events):
     """由重建结果推导股票成员表：(code, in_from, in_to, pre_sample)。
 
-    单遍时序处理：
+    单遍时序处理，每券可形成 1..N 个区间——**再进入 = 另开区间**（2026-12-22 决策反转，
+    原“每券一进一出”假设已被真实数据证伪，见 data/README.md §3 反转记录）：
       - 初始名单 existing = rosters[0][1] − adds_1：自首事件日起即在名单，
         in_from 锚定首事件日，pre_sample="yes"。
         （首事件即被调出的股票从未进入样本期，不入表。）
-      - 对每个事件先处理 removes（在表者 in_to = 事件日），再处理 adds
-        （新条目 in_from = 事件日、in_to = OPEN、pre_sample="no"）。
+      - 对每个事件先处理 removes（当前区间未闭合者 in_to = 事件日），再处理 adds
+        （无区间者新建；当前区间已闭合者另开新区间；均 in_from = 事件日、in_to = OPEN）。
+
+    区间边界语义（写死，下游按此判成员）：
+      - in_from **含**当日：生效日当天即属新名单（与 roster_at 一致）；
+      - in_to **不含**当日：in_to=eff 的代码在 eff 日已不在名单；
+      - 即 member(d) ⟺ in_from ≤ d 且（in_to 为 None 或 in_to > d）。
+
+    pre_sample 语义：
+      - "yes" 仅用于初始区间（in_from = 首事件生效日，源自 R₁−adds₁）；
+      - 一切再进入区间为 "no"，包括首事件即调出、其后又回归的代码。
 
     错误（ReconstructError）：
-      - 调出代码已有 in_to →“再次调出”；
-      - 调出日早于 in_from →“事件表矛盾”；
-      - 调入代码已在名单且 in_to=OPEN →“重复调入”；
-      - 调入代码曾被调出 →“再进入，超出每券一进一出假设”。
+      - 调出代码当前区间已闭合 →“再次调出”；
+      - 调出日早于当前区间 in_from →“事件表矛盾”；
+      - 调入代码已在名单且当前区间未闭合 →“重复调入”。
 
     返回按 (in_from, in_to 或 date.max, code) 排序的元组列表。
+    真实沪深300（20 事件）实测区间分布：1 区间 499 只 / 2 区间 50 只；N≥3 仅合成用例可达。
     """
     if not rosters or not events:
         raise ReconstructError("rosters/events 为空")
     events = sorted(events, key=lambda ev: ev["effective_date"])
     first_date = rosters[0][0]
-    membership = {}
+    membership = {}  # code -> [区间 dict, ...]，按 in_from 升序
     for code in rosters[0][1] - frozenset(events[0]["adds"]):
-        membership[code] = {"in_from": first_date, "in_to": None, "pre_sample": "yes"}
+        membership[code] = [{"in_from": first_date, "in_to": None, "pre_sample": "yes"}]
 
     for ev in events:
         eff = ev["effective_date"]
         for code in ev["removes"]:
-            entry = membership.get(code)
-            if entry is None:
+            ivals = membership.get(code)
+            if not ivals:
                 continue  # 不在表内（如首事件即被调出、从未进入样本期）
-            if entry["in_to"] is not None:
+            cur = ivals[-1]
+            if cur["in_to"] is not None:
                 raise ReconstructError("再次调出: %s 已有 in_to=%s（事件日 %s）"
-                                       % (code, entry["in_to"], eff))
-            if eff < entry["in_from"]:
+                                       % (code, cur["in_to"], eff))
+            if eff < cur["in_from"]:
                 raise ReconstructError("事件表矛盾: %s 于 %s 被调出，但其 in_from=%s"
-                                       % (code, eff, entry["in_from"]))
-            entry["in_to"] = eff
+                                       % (code, eff, cur["in_from"]))
+            cur["in_to"] = eff
         for code in ev["adds"]:
-            entry = membership.get(code)
-            if entry is None:
-                membership[code] = {"in_from": eff, "in_to": None, "pre_sample": "no"}
-            elif entry["in_to"] is None:
+            ivals = membership.get(code)
+            if not ivals:
+                membership[code] = [{"in_from": eff, "in_to": None, "pre_sample": "no"}]
+                continue
+            cur = ivals[-1]
+            if cur["in_to"] is None:
                 raise ReconstructError("重复调入: %s 已在名单中（in_from=%s, in_to=OPEN）"
-                                       % (code, entry["in_from"]))
-            else:
-                raise ReconstructError(
-                    "再进入: %s 已于 %s 被调出、又于 %s 调入——超出每券一进一出假设"
-                    % (code, entry["in_to"], eff))
+                                       % (code, cur["in_from"]))
+            ivals.append({"in_from": eff, "in_to": None, "pre_sample": "no"})
 
-    rows = [(code, e["in_from"], e["in_to"], e["pre_sample"])
-            for code, e in membership.items()]
+    rows = [(code, iv["in_from"], iv["in_to"], iv["pre_sample"])
+            for code, ivals in membership.items() for iv in ivals]
     rows.sort(key=lambda r: (r[1], r[2] or datetime.date.max, r[0]))
     return rows
 

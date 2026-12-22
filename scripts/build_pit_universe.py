@@ -142,13 +142,13 @@ def cmd_reconstruct():
     rosters, before_first = reconstruct(events, codes)
     membership = build_membership(rosters, events)
     with open(ROSTERS_CSV, "w", encoding="utf-8", newline="") as handle:
-        writer = csv.writer(handle)
+        writer = csv.writer(handle, lineterminator="\n")  # 仓库约定 LF（csv.writer 默认 CRLF）
         writer.writerow(["stock_code", "in_from", "in_to", "pre_sample"])
         for code, in_from, in_to, pre_sample in membership:
             writer.writerow([code, in_from.isoformat(),
                              in_to.isoformat() if in_to is not None else OPEN, pre_sample])
     pre_yes = sum(1 for row in membership if row[3] == "yes")
-    still_in = sum(1 for row in membership if row[2] == OPEN)
+    still_in = sum(1 for row in membership if row[2] is None)  # 内部用 None 表示未闭合（OPEN 仅落盘替换）
     print("[OK] 写入 %s: %d 行（首事件 %s，最后事件 %s）"
           % (ROSTERS_CSV.relative_to(ROOT), len(membership),
              events[0]["effective_date"], last_eff))

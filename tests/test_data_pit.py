@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """test_data_pit.py — src/data_pit.py 单元测试（时点成分股池纯逻辑）。
 
-全部用合成数据，无网络、无临时文件（不用 pytest 的 tmp_path，见 test_data_macro.py 头注）。
+除 1 个真实数据锚点用例（test_build_membership_real_anchor_002466，读
+data/index_changes.csv + data/index_cons_snapshot.csv）外，全部用合成数据，
+无网络、无临时文件（不用 pytest 的 tmp_path，见 test_data_macro.py 头注）。
 合成链：初始名单 {A,B,C,D}，三次事件各换一只（A→X、B→Y、D→W），
 快照 = {X,Y,C,W}；代码 9000xx = 初始券，9100xx = 调入券。
 """
@@ -275,14 +277,57 @@ def test_build_membership_basic():
 
 
 def test_build_membership_reentry():
+    """再进入不再抛错，而是另开区间（2026-12-22 决策反转，见 README §3）。
+
+    fixture：初始 {}（首事件 adds 的 A 被减掉），三次事件 =
+    D1 调入 A / D2 调出 A 调入 910001 / D3 调出 910001 再调入 A。
+    """
     rosters = [(D1, frozenset([A]))]
     events = [
         {"effective_date": D1, "adds": [A], "removes": ["900010"]},
         {"effective_date": D2, "adds": ["900011"], "removes": [A]},
         {"effective_date": D3, "adds": [A], "removes": ["900011"]},
     ]
-    with pytest.raises(ReconstructError, match="再进入"):
-        build_membership(rosters, events)
+    rows = build_membership(rosters, events)
+    assert [r for r in rows if r[0] == A] == [(A, D1, D2, "no"), (A, D3, None, "no")]
+    assert ("900011", D2, D3, "no") in rows
+
+
+def test_build_membership_three_intervals_synthetic():
+    """合成用例：真实数据最多 2 区间（实测分布 1:499 / 2:50），N=3 只能合成构造。"""
+    d4 = datetime.date(2020, 6, 15)
+    d5 = datetime.date(2020, 12, 14)
+    rosters = [(D1, frozenset())]
+    events = [
+        {"effective_date": D1, "adds": [A], "removes": ["900020"]},
+        {"effective_date": D2, "adds": ["900021"], "removes": [A]},
+        {"effective_date": D3, "adds": [A], "removes": ["900021"]},
+        {"effective_date": d4, "adds": ["900022"], "removes": [A]},
+        {"effective_date": d5, "adds": [A], "removes": ["900022"]},
+    ]
+    rows = build_membership(rosters, events)
+    assert [r for r in rows if r[0] == A] == [
+        (A, D1, D2, "no"), (A, D3, d4, "no"), (A, d5, None, "no"),
+    ]
+
+
+def test_build_membership_real_anchor_002466():
+    """真实数据锚点（唯一读仓内文件的用例）：002466 两区间，首段 pre_sample=yes。"""
+    import csv
+
+    with open(ROOT / "data" / "index_changes.csv", encoding="utf-8", newline="") as fh:
+        events, report = validate_events(list(csv.DictReader(fh)))
+    assert report["errors"] == []
+    snap = pd.read_csv(ROOT / "data" / "index_cons_snapshot.csv", dtype=str)
+    codes, snap_date = extract_snapshot_codes(snap)
+    assert snap_date is not None
+    rosters, _ = reconstruct(events, codes)
+    rows = build_membership(rosters, events)
+    got = [r for r in rows if r[0] == "002466"]
+    assert got == [
+        ("002466", datetime.date(2018, 12, 17), datetime.date(2020, 12, 14), "yes"),
+        ("002466", datetime.date(2021, 12, 13), None, "no"),
+    ]
 
 
 def test_build_membership_duplicate_add():
