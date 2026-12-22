@@ -827,6 +827,15 @@
    ]
   },
   "stop_rule": "任一探针违例 -> 停止下游消费, 全量落盘日志, 报导师裁决",
-  "downstream_gate": "探针结果与批量日志一并交付核验; 未核验前不得生成限值表、不得进入回测"
+  "downstream_gate": "探针结果与批量日志一并交付核验; 未核验前不得生成限值表、不得进入回测",
+  "star_st_rule": {
+   "searched_at": "2026-12-22",
+   "method": "general_search, 1 shot, non-eastmoney",
+   "log": ".tmp/star_st_rule_search.txt",
+   "finding": "科创板确有退市风险警示(*ST)：sse《科创板股票上市规则(2026年4月修订)》12.4.2 / 12.4.10。原假设『科创板不实施ST』被证伪。",
+   "missing": "未取到风险警示股票的涨跌幅条款",
+   "assumption": "ST 不改变涨跌幅 -> 科创板 ST = 20%（先例：创业板 2020-08-24 后 ST 仍 20%）",
+   "action_if_wrong": "若科创板 ST 收窄至 10%，P-ST 4.5-5.5% 带覆盖不到，需再发 1 次定向取《科创板股票交易特别规定》；等批，不自行加发"
+  }
  }
 }

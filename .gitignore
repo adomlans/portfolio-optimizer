@@ -5,3 +5,5 @@ pytest-cache-files-*/
 .tmp/
 run_log.txt
 ablation_probe_log.txt
+# 任务 3 批量行情：可复现缓存（约 1100 个 csv.gz / 70MB），入仓只留 manifest 与日志
+data/prices/
