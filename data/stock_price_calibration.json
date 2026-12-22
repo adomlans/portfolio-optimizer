@@ -797,8 +797,14 @@
    "log": ".tmp/star_st_rule_search.txt",
    "finding": "科创板确有退市风险警示(*ST)：sse《科创板股票上市规则(2026年4月修订)》12.4.2 / 12.4.10。原假设『科创板不实施ST』被证伪。",
    "missing": "未取到风险警示股票的涨跌幅条款",
-   "assumption": "ST 不改变涨跌幅 -> 科创板 ST = 20%（先例：创业板 2020-08-24 后 ST 仍 20%）",
-   "action_if_wrong": "若科创板 ST 收窄至 10% 或 5%：v4 的 >=4.85% 超集已双覆盖（5% 停板日与 10% 停板日无论 band 与否都会标记），探针有效性不依赖该条款；故此发只影响 spec 精确性与论文叙事，不阻塞限值表。仍待 1 发定向取《科创板股票交易特别规定》涨跌幅条款（等批后再发，未发）"
+   "assumption": "科创板 ST 涨跌幅 = 20%（规则文本已确认，不再是推定）",
+   "action_if_wrong": "若日后出现把科创板 *ST 收窄到 10%/5% 的规则：v4 的 >=4.85% 超集已覆盖该情形（停板日必被标记），探针有效性不受影响；无需加发检索",
+   "limit_clause_searched_at": "2026-12-22T18:14+08:00",
+   "limit_clause_method": "general_search, 1 shot（批准的 1 发）, non-eastmoney",
+   "limit_clause_log": ".tmp/star_st_limit_search.txt",
+   "limit_clause_finding": "《上海证券交易所交易规则(2026年修订)》第六章 6.6：科创板竞价交易涨跌幅 20%；不实行涨跌幅限制的情形为（一）IPO 上市后前 5 个交易日（二）退市整理股票首个交易日（三）本所认定的其他情形。全章无风险警示股票单独条款 -> 科创板 ST 与普通科创板股票同口径 20%（规则文本层，非推定）",
+   "limit_clause_url": "https://www.sse.com.cn/lawandrules/sselawsrules2025/stocks/exchange/c/c_20260424_10816482.shtml",
+   "limit_clause_residual": "未直接取到《科创板股票交易特别规定》单行文本；但 6.6 即科创板交易特别规定章节正文，不再加发"
   },
   "revision": {
    "v4_admitted_at": "2026-12-22",
