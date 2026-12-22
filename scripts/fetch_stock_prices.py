@@ -76,14 +76,14 @@ def main() -> int:
 
     log_new = not LOG.exists()
     log_fh = LOG.open("a", encoding="utf-8", newline="")
-    log_w = csv.writer(log_fh)
+    log_w = csv.writer(log_fh, lineterminator="\n")
     if log_new:
         log_w.writerow(["ts", "stock_code", "symbol", "adjust", "status",
                         "rows", "first_date", "last_date", "elapsed_s", "error"])
 
     man_new = not MANIFEST.exists()
     man_fh = MANIFEST.open("a", encoding="utf-8", newline="")
-    man_w = csv.writer(man_fh)
+    man_w = csv.writer(man_fh, lineterminator="\n")
     if man_new:
         man_w.writerow(MANIFEST_COLS)
 
