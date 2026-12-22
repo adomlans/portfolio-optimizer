@@ -23,6 +23,7 @@ PST = SPEC["batch_probes"]["p_st"]
 SRC = DATA / "probe_limit_days.csv"
 OUT = DATA / "limit_table.csv"
 META = DATA / "limit_table_meta.json"
+DATA_START = "2018-12-04"
 
 
 def board(code: str) -> str:
@@ -44,15 +45,16 @@ def main() -> int:
     src = pd.read_csv(SRC, dtype={"stock_code": str, "date": str})
     pit = pd.read_csv(DATA / "pit_rosters.csv", dtype=str)
 
-    intervals: dict[str, list[tuple[str, str]]] = {}
+    intervals: dict[str, list[tuple[str, str, bool]]] = {}
     for r in pit.to_dict("records"):
         intervals.setdefault(r["stock_code"], []).append(
-            (r["in_from"], r["in_to"] if r["in_to"] not in ("OPEN", "") else "9999-12-31"))
+            (r["in_from"], r["in_to"] if r["in_to"] not in ("OPEN", "") else "9999-12-31",
+             r["pre_sample"] == "yes" and r["in_from"] == "2018-12-17"))
 
     rows = []
     for r in src.to_dict("records"):
         d = r["date"]
-        inside = any(a <= d < b for a, b in intervals.get(r["stock_code"], []))
+        inside = any(a <= d < b for a, b, _ in intervals.get(r["stock_code"], []))
         clauses = [k for k, v in (("up_lock", r["clause_up_lock"]),
                                   ("down_lock", r["clause_down_lock"]),
                                   ("open_lock", r["clause_open_lock"]))
@@ -77,13 +79,20 @@ def main() -> int:
     inside = int(df.in_membership.sum())
     import hashlib
 
-    def member(code: str, d: str, closed: bool) -> bool:
-        iv = [(a, b) for a, b in intervals.get(code, [])]
+    def member(code: str, d: str, closed: bool = False, extend_sentinel: bool = False) -> bool:
+        iv = []
+        for a, b, sent in intervals.get(code, []):
+            if extend_sentinel and sent:
+                a = DATA_START
+            iv.append((a, b))
         return any((a <= d <= b) if closed else (a <= d < b) for a, b in iv)
 
     diff_rows = [(r["stock_code"], r["date"]) for r in rows
                  if member(r["stock_code"], r["date"], False) != member(r["stock_code"], r["date"], True)]
     inside_closed = sum(1 for r in rows if member(r["stock_code"], r["date"], True))
+    sent_diff = [(r["stock_code"], r["date"]) for r in rows
+                 if member(r["stock_code"], r["date"]) != member(r["stock_code"], r["date"], False, True)]
+    inside_sentinel = sum(1 for r in rows if member(r["stock_code"], r["date"], False, True))
     src_sha = hashlib.sha256(SRC.read_bytes()).hexdigest()
     meta = {
         "generated_at": pd.Timestamp.now(tz="Asia/Shanghai").isoformat(timespec="seconds"),
@@ -102,12 +111,27 @@ def main() -> int:
         "by_board": df.groupby("board").size().to_dict(),
         "by_membership": {"in": inside, "out": int(len(df) - inside)},
         "membership_rule": {
-            "adopted": "half_open [in_from, in_to)，OPEN -> 9999-12-31",
-            "rationale": "rosters 的 in_to 语义为离任日；成分变更在生效日切换，故离任日不计入",
-            "sensitivity_closed_in_to": {"rows_in": inside_closed,
-                                         "delta_vs_adopted": inside_closed - inside,
-                                         "diff_rows": diff_rows},
-            "status": "端点语义待导师终裁（检查点 38 待裁项）；改动只影响 in_membership 列，不影响探针与拒单口径",
+            "official": {
+                "definition": "member(c,D) = ∃ roster row: code=c ∧ in_from ≤ D < end(in_to)，end(OPEN)=9999-12-31",
+                "points": ["pre_sample 不是过滤条件（599 行全表参与）",
+                           "50 个双区间码独立判定，任一区间含 D 即成员",
+                           "in_from 当日计入、in_to 当日不计入"],
+                "rows_in": inside,
+                "ruled_at": "导师裁决 J1/J2（检查点 39，2026-12-22）",
+            },
+            "rejected_variants": [
+                {"name": "closed_interval_in_to",
+                 "rows_in": inside_closed, "delta": inside_closed - inside,
+                 "diff_rows": diff_rows,
+                 "rejected_because": "与冻结 roster 约定「in_to 不含当日」冲突；保留为敏感性披露"},
+                {"name": "sentinel_extend_to_data_start",
+                 "rows_in": inside_sentinel, "delta": inside_sentinel - inside,
+                 "n_diff": len(sent_diff),
+                 "diff_dates": sorted({d for _, d in sent_diff}),
+                 "rejected_because": "(a) roster 是冻结约定层，限值表不得承载第二套成员语义；(b) 差行全部位于首个调整事件 2018-12-17 之前的预热期（2018-12-04~12-14），对任何回测窗零影响"},
+            ],
+            "reconciliation": "导师记「22 行出入」= 哨兵回扩变体（pre_sample=yes 行的 in_from=2018-12-17 为观察窗哨兵，回扩到 2018-12-04 后 +22）；我方复算「+3」= 闭区间变体。两数各自正确、互不矛盾，官方口径唯一 = 半开 8,861",
+            "status": "已终裁：半开区间为官方口径（8,861），闭区间与哨兵回扩均否决为官方、仅作敏感性留档",
         },
         "backtest_contract": {
             "reject_rule": "t+1 开盘下单前查本表：命中 -> 拒单（不区分买卖方向，保守）",

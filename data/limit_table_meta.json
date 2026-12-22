@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-22T20:17:05+08:00",
+ "generated_at": "2026-12-22T20:45:44+08:00",
  "task": "任务 4 涨跌停限值表",
  "semantics": "一行 = 该股该日限价生效、不可交易（v4 保守超集）；缺行 = 可交易",
  "source": {
@@ -31,27 +31,58 @@
   "out": 12007
  },
  "membership_rule": {
-  "adopted": "half_open [in_from, in_to)，OPEN -> 9999-12-31",
-  "rationale": "rosters 的 in_to 语义为离任日；成分变更在生效日切换，故离任日不计入",
-  "sensitivity_closed_in_to": {
-   "rows_in": 8864,
-   "delta_vs_adopted": 3,
-   "diff_rows": [
-    [
-     "000792",
-     "2019-06-17"
-    ],
-    [
-     "002945",
-     "2021-12-13"
-    ],
-    [
-     "301236",
-     "2026-12-14"
-    ]
-   ]
+  "official": {
+   "definition": "member(c,D) = ∃ roster row: code=c ∧ in_from ≤ D < end(in_to)，end(OPEN)=9999-12-31",
+   "points": [
+    "pre_sample 不是过滤条件（599 行全表参与）",
+    "50 个双区间码独立判定，任一区间含 D 即成员",
+    "in_from 当日计入、in_to 当日不计入"
+   ],
+   "rows_in": 8861,
+   "ruled_at": "导师裁决 J1/J2（检查点 39，2026-12-22）"
   },
-  "status": "端点语义待导师终裁（检查点 38 待裁项）；改动只影响 in_membership 列，不影响探针与拒单口径"
+  "rejected_variants": [
+   {
+    "name": "closed_interval_in_to",
+    "rows_in": 8864,
+    "delta": 3,
+    "diff_rows": [
+     [
+      "000792",
+      "2019-06-17"
+     ],
+     [
+      "002945",
+      "2021-12-13"
+     ],
+     [
+      "301236",
+      "2026-12-14"
+     ]
+    ],
+    "rejected_because": "与冻结 roster 约定「in_to 不含当日」冲突；保留为敏感性披露"
+   },
+   {
+    "name": "sentinel_extend_to_data_start",
+    "rows_in": 8883,
+    "delta": 22,
+    "n_diff": 22,
+    "diff_dates": [
+     "2018-12-04",
+     "2018-12-05",
+     "2018-12-06",
+     "2018-12-07",
+     "2018-12-10",
+     "2018-12-11",
+     "2018-12-12",
+     "2018-12-13",
+     "2018-12-14"
+    ],
+    "rejected_because": "(a) roster 是冻结约定层，限值表不得承载第二套成员语义；(b) 差行全部位于首个调整事件 2018-12-17 之前的预热期（2018-12-04~12-14），对任何回测窗零影响"
+   }
+  ],
+  "reconciliation": "导师记「22 行出入」= 哨兵回扩变体（pre_sample=yes 行的 in_from=2018-12-17 为观察窗哨兵，回扩到 2018-12-04 后 +22）；我方复算「+3」= 闭区间变体。两数各自正确、互不矛盾，官方口径唯一 = 半开 8,861",
+  "status": "已终裁：半开区间为官方口径（8,861），闭区间与哨兵回扩均否决为官方、仅作敏感性留档"
  },
  "backtest_contract": {
   "reject_rule": "t+1 开盘下单前查本表：命中 -> 拒单（不区分买卖方向，保守）",
