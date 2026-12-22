@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-22T19:27:31+08:00",
+ "generated_at": "2026-12-22T20:17:05+08:00",
  "task": "任务 4 涨跌停限值表",
  "semantics": "一行 = 该股该日限价生效、不可交易（v4 保守超集）；缺行 = 可交易",
  "source": {
@@ -29,6 +29,29 @@
  "by_membership": {
   "in": 8861,
   "out": 12007
+ },
+ "membership_rule": {
+  "adopted": "half_open [in_from, in_to)，OPEN -> 9999-12-31",
+  "rationale": "rosters 的 in_to 语义为离任日；成分变更在生效日切换，故离任日不计入",
+  "sensitivity_closed_in_to": {
+   "rows_in": 8864,
+   "delta_vs_adopted": 3,
+   "diff_rows": [
+    [
+     "000792",
+     "2019-06-17"
+    ],
+    [
+     "002945",
+     "2021-12-13"
+    ],
+    [
+     "301236",
+     "2026-12-14"
+    ]
+   ]
+  },
+  "status": "端点语义待导师终裁（检查点 38 待裁项）；改动只影响 in_membership 列，不影响探针与拒单口径"
  },
  "backtest_contract": {
   "reject_rule": "t+1 开盘下单前查本表：命中 -> 拒单（不区分买卖方向，保守）",

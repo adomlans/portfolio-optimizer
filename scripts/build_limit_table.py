@@ -76,6 +76,14 @@ def main() -> int:
 
     inside = int(df.in_membership.sum())
     import hashlib
+
+    def member(code: str, d: str, closed: bool) -> bool:
+        iv = [(a, b) for a, b in intervals.get(code, [])]
+        return any((a <= d <= b) if closed else (a <= d < b) for a, b in iv)
+
+    diff_rows = [(r["stock_code"], r["date"]) for r in rows
+                 if member(r["stock_code"], r["date"], False) != member(r["stock_code"], r["date"], True)]
+    inside_closed = sum(1 for r in rows if member(r["stock_code"], r["date"], True))
     src_sha = hashlib.sha256(SRC.read_bytes()).hexdigest()
     meta = {
         "generated_at": pd.Timestamp.now(tz="Asia/Shanghai").isoformat(timespec="seconds"),
@@ -93,6 +101,14 @@ def main() -> int:
                      "date_range": [str(df.date.min()), str(df.date.max())]},
         "by_board": df.groupby("board").size().to_dict(),
         "by_membership": {"in": inside, "out": int(len(df) - inside)},
+        "membership_rule": {
+            "adopted": "half_open [in_from, in_to)，OPEN -> 9999-12-31",
+            "rationale": "rosters 的 in_to 语义为离任日；成分变更在生效日切换，故离任日不计入",
+            "sensitivity_closed_in_to": {"rows_in": inside_closed,
+                                         "delta_vs_adopted": inside_closed - inside,
+                                         "diff_rows": diff_rows},
+            "status": "端点语义待导师终裁（检查点 38 待裁项）；改动只影响 in_membership 列，不影响探针与拒单口径",
+        },
         "backtest_contract": {
             "reject_rule": "t+1 开盘下单前查本表：命中 -> 拒单（不区分买卖方向，保守）",
             "scope": "策略范围 = in_membership=1 且落在该股成员区间内的行；549 码全表为数据资产",
