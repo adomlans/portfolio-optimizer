@@ -1,0 +1,163 @@
+{
+ "generated_at": "2026-12-22T18:13:09+08:00",
+ "spec": {
+  "version": "v4",
+  "eps": 0.0485,
+  "clauses": [
+   "r >= +eps 且 hfq_high == hfq_close（收在涨停/天花板上）",
+   "r <= -eps 且 hfq_low  == hfq_close（收在跌停/地板上）",
+   "|gap| >= eps（开盘即封，t+1 开盘无法成交）"
+  ],
+  "control": [
+   {
+    "code": "002450",
+    "window": [
+     "2019-01-23",
+     "2019-06-17"
+    ]
+   },
+   {
+    "code": "000792",
+    "window": [
+     "2019-04-30",
+     "2019-06-17"
+    ]
+   },
+   {
+    "code": "002024",
+    "window": [
+     "2022-05-06",
+     "2022-06-13"
+    ]
+   }
+  ],
+  "sanity_band": [
+   0.01,
+   0.04
+  ]
+ },
+ "coverage": {
+  "codes": 549,
+  "calendar_days": 1953,
+  "calendar_range": [
+   "2018-12-03",
+   "2026-12-21"
+  ]
+ },
+ "P-LIST": {
+  "checked": 316,
+  "violations": [],
+  "status": "pass"
+ },
+ "P-ST": {
+  "version": "v4",
+  "eps": 0.0485,
+  "limit_days_total": 20868,
+  "stock_days_total": 1002994,
+  "rate": 0.020806,
+  "sanity_band": [
+   0.01,
+   0.04
+  ],
+  "sanity_status": "pass",
+  "per_board": {
+   "深主板": {
+    "codes": 165,
+    "stock_days": 307456,
+    "limit_days": 7628
+   },
+   "创业板": {
+    "codes": 68,
+    "stock_days": 121507,
+    "limit_days": 2724
+   },
+   "沪主板": {
+    "codes": 280,
+    "stock_days": 527822,
+    "limit_days": 9424
+   },
+   "科创板": {
+    "codes": 36,
+    "stock_days": 46209,
+    "limit_days": 1092
+   }
+  },
+  "per_code": {
+   "median": 30,
+   "p90": 73,
+   "max": 214,
+   "codes_with_zero": 0,
+   "codes_flagged": 549
+  },
+  "status": "pass"
+ },
+ "positive_control": {
+  "results": [
+   {
+    "code": "002450",
+    "window": [
+     "2019-01-23",
+     "2019-06-17"
+    ],
+    "window_rows": 93,
+    "limit_days": 52,
+    "dates": [
+     "2019-01-24",
+     "2019-01-25",
+     "2019-01-28",
+     "2019-01-29",
+     "2019-01-30",
+     "2019-01-31"
+    ],
+    "max_abs_r_close": 0.051392,
+    "max_abs_gap_open": 0.051057,
+    "status": "detected"
+   },
+   {
+    "code": "000792",
+    "window": [
+     "2019-04-30",
+     "2019-06-17"
+    ],
+    "window_rows": 31,
+    "limit_days": 4,
+    "dates": [
+     "2019-05-06",
+     "2019-05-21",
+     "2019-06-14",
+     "2019-06-17"
+    ],
+    "max_abs_r_close": 0.050595,
+    "max_abs_gap_open": 0.028423,
+    "status": "detected"
+   },
+   {
+    "code": "002024",
+    "window": [
+     "2022-05-06",
+     "2022-06-13"
+    ],
+    "window_rows": 26,
+    "limit_days": 4,
+    "dates": [
+     "2022-05-09",
+     "2022-05-10",
+     "2022-05-11",
+     "2022-05-12"
+    ],
+    "max_abs_r_close": 0.051389,
+    "max_abs_gap_open": 0.051389,
+    "status": "detected"
+   }
+  ],
+  "status": "pass"
+ },
+ "gate": {
+  "pass": true,
+  "conditions": {
+   "plist_violations_zero": true,
+   "controls_each_hit": true,
+   "rate_in_sanity_band": true
+  }
+ }
+}

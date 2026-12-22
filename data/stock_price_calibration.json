@@ -789,7 +789,25 @@
    "violation": "first_row 晚于该上界 -> 入 P-LIST 违例清单，停报",
    "rationale_anchor": "深市 30 只晚上市成分股最小间隔 140 天（001289）,比阈值宽约 20 倍"
   },
-  "P-ST": {
+  "stop_rule": "任一探针违例 -> 停止下游消费, 全量落盘日志, 报导师裁决",
+  "downstream_gate": "探针结果与批量日志一并交付核验; 未核验前不得生成限值表、不得进入回测",
+  "star_st_rule": {
+   "searched_at": "2026-12-22",
+   "method": "general_search, 1 shot, non-eastmoney",
+   "log": ".tmp/star_st_rule_search.txt",
+   "finding": "科创板确有退市风险警示(*ST)：sse《科创板股票上市规则(2026年4月修订)》12.4.2 / 12.4.10。原假设『科创板不实施ST』被证伪。",
+   "missing": "未取到风险警示股票的涨跌幅条款",
+   "assumption": "ST 不改变涨跌幅 -> 科创板 ST = 20%（先例：创业板 2020-08-24 后 ST 仍 20%）",
+   "action_if_wrong": "若科创板 ST 收窄至 10% 或 5%：v4 的 >=4.85% 超集已双覆盖（5% 停板日与 10% 停板日无论 band 与否都会标记），探针有效性不依赖该条款；故此发只影响 spec 精确性与论文叙事，不阻塞限值表。仍待 1 发定向取《科创板股票交易特别规定》涨跌幅条款（等批后再发，未发）"
+  },
+  "revision": {
+   "v4_admitted_at": "2026-12-22",
+   "admitted_by": "导师裁决（检查点 36）：数据层探针口径修订，v1.1 策略预注册约束未动",
+   "why": "v1 问『是不是 ST』（纯价格不可判）；v4 问『这天能不能交易』（限值表真正需要的问题）",
+   "scope_guard": "只改探针判据，不改预注册策略约束（单股 2%/≥50 股、行业 ±5pp、纯多、δ、成本、t+1 开盘+涨跌停拒单、300 只主范围）"
+  },
+  "p_st_v1_superseded": {
+   "status": "superseded（判据作废，参数与结果留档，勿复用）",
    "question": "沪主板是否存在未建模的 ST 5% 限值窗口",
    "input": "hfq 日线: r = hfq_open / hfq_prev_close - 1",
    "band": [
@@ -821,21 +839,126 @@
     }
    ],
    "control_rule": "三案在窗口内必须检出 band 命中; 若未检出, 先查窗口内可交易日数与 max|r|, 记为『现象未显现』并停报——不得直接宣布探针失效",
-   "outputs": [
-    "data/probe_pst_candidates.csv（band 命中全量）",
-    "data/probe_report.json（判定与对照结果）"
-   ]
+   "first_run": {
+    "ran_at": "2026-12-22",
+    "sse_main_scanned": 280,
+    "sse_main_violations": 249,
+    "band_hits_total": 1906,
+    "controls": {
+     "002450": 26,
+     "000792": 0,
+     "002024": 3
+    },
+    "exit_code": 5,
+    "exit_code_meaning": "CONTROL_NOT_DETECTED",
+    "verdict": "FAIL——判据不适合，非现象缺失"
+   },
+   "root_causes": [
+    "口径错：ST 的 5% 天花板在收盘/最高价，开盘可平开（000792 open 口径 max 2.84% vs close 侧 max +4.99% / min -5.06%）",
+    "形状不充分：10% 限值股的 ≥5% 单日波动是常态（沪主板每只单日 high/prev 峰值 min 8.54%、median 10.05%），band 抓的是波动幅度",
+    "信息论层：ST 只把上限变窄、不强制触顶；从未触顶的 ST 窗口与同价格非 ST 股不可区分（000792 属『现象未显现』）"
+   ],
+   "offline_calibration_rejected": {
+    "v2_ceiling_segment": {
+     "params": "max|r|<=5.6% 连续>=15 日且 >=2 日 >=4.7%",
+     "controls": "3/3",
+     "sz_false_pos": "228/230 (99.1%)",
+     "sse_main_hits": 272,
+     "verdict": "reject"
+    },
+    "v3_cap_515_20d_3near": {
+     "controls": "3/3",
+     "sz_false_pos": "45/230 (19.6%)",
+     "sse_main_hits": 44,
+     "verdict": "reject"
+    },
+    "v3_cap_515_20d_5near": {
+     "controls": "1/3",
+     "sz_false_pos": "7/230 (3.0%)",
+     "sse_main_hits": 9,
+     "verdict": "reject"
+    },
+    "v3_cap_515_40d_3near": {
+     "controls": "1/3",
+     "sz_false_pos": "35/230 (15.2%)",
+     "sse_main_hits": 37,
+     "verdict": "reject"
+    },
+    "conclusion": "灵敏度与特异性不可兼得，是形状问题不是参数问题；证据在 .tmp/pst_v2_calibrate.* 与 .tmp/pst_v3_calibrate.*"
+   },
+   "pointer": "data/README.md §11.11.3"
   },
-  "stop_rule": "任一探针违例 -> 停止下游消费, 全量落盘日志, 报导师裁决",
-  "downstream_gate": "探针结果与批量日志一并交付核验; 未核验前不得生成限值表、不得进入回测",
-  "star_st_rule": {
-   "searched_at": "2026-12-22",
-   "method": "general_search, 1 shot, non-eastmoney",
-   "log": ".tmp/star_st_rule_search.txt",
-   "finding": "科创板确有退市风险警示(*ST)：sse《科创板股票上市规则(2026年4月修订)》12.4.2 / 12.4.10。原假设『科创板不实施ST』被证伪。",
-   "missing": "未取到风险警示股票的涨跌幅条款",
-   "assumption": "ST 不改变涨跌幅 -> 科创板 ST = 20%（先例：创业板 2020-08-24 后 ST 仍 20%）",
-   "action_if_wrong": "若科创板 ST 收窄至 10%，P-ST 4.5-5.5% 带覆盖不到，需再发 1 次定向取《科创板股票交易特别规定》；等批，不自行加发"
+  "p_st": {
+   "version": "v4",
+   "question": "这一天是否存在生效的涨跌幅限制（不可交易）——与 ST 标签解耦，限值表真正需要的那一问",
+   "design": "保守超集：同时覆盖 10%（主板）、20%（创业板/科创板）与 5%（ST 主板）三种上限；命中 ≠ ST 身份，命中 = 当日限价可能生效",
+   "input": "hfq 日线（close/open/high/low），prev = 该股上一有效交易日 hfq close",
+   "r": "hfq_close / hfq_prev_close - 1",
+   "gap": "hfq_open / hfq_prev_close - 1",
+   "eps": 0.0485,
+   "clauses": [
+    "r >= +eps 且 hfq_high == hfq_close（收在涨停/天花板上）",
+    "r <= -eps 且 hfq_low  == hfq_close（收在跌停/地板上）",
+    "|gap| >= eps（开盘即封，t+1 开盘无法成交）"
+   ],
+   "rule": "任一子句成立 -> 该股该日记『限价生效日』（不可交易）",
+   "equality_tolerance": "1e-9（hfq 为两位小数量级放大，实测 high==close 与 raw 口径逐日一致：600518 247/247；全码仅 20 只各差 1 日，属舍入边缘）",
+   "boundaries": {
+    "a_tick_floor": "4.85% 下限 vs 最小 tick：prev <= 约 3.3 元的低价股，实现涨跌幅可能 < 4.85% 而漏检（例 prev=0.85 -> 涨停价 0.89 -> 仅 +4.71%）。方向非保守（漏判->高估可实现收益）；三例对照 prev 均高于此界且全部检出，残余由 A 案『曾 ST』身份集兜底（对曾 ST 股可单独降带）",
+    "b_intraday_touch": "盘中触板（炸板）日不在口径内——与 t+1 开盘执行的策略一致，属设计选择",
+    "c_coarse_for_20pct": "统一 4.85% 阈值对 20% 限值板块偏粗，会误杀非限制度日；代价即实测 2.08% 保守拒绝，方向 = 低估可实现收益，已登记",
+    "d_hit_not_identity": "命中 != ST 身份；本探针不做身份判定，身份由 A 案名称历史另行标注"
+   },
+   "gate_semantics": {
+    "pass_condition": [
+     "三阳性对照在各自 ST 窗口内各 >= 1 个限价生效日",
+     "P-LIST 违例 == 0",
+     "全码限价生效日占比落在 sanity band [1%, 4%]"
+    ],
+    "v4_first_run": {
+     "controls": {
+      "002450": 52,
+      "000792": 4,
+      "002024": 4
+     },
+     "sse_main": "?",
+     "rate_all": 0.02081
+    },
+    "note": "v4 命中不是违例；sanity band 为导师建议默认值，数据重建后可调（调整须留痕）"
+   },
+   "positive_control": [
+    {
+     "code": "002450",
+     "window": [
+      "2019-01-23",
+      "2019-06-17"
+     ],
+     "first_run_days": 52
+    },
+    {
+     "code": "000792",
+     "window": [
+      "2019-04-30",
+      "2019-06-17"
+     ],
+     "first_run_days": 4
+    },
+    {
+     "code": "002024",
+     "window": [
+      "2022-05-06",
+      "2022-06-13"
+     ],
+     "first_run_days": 4
+    }
+   ],
+   "control_rule": "对照未中：先查窗口内可交易日数与 open/close/high/low 四口径 max|r|，记『现象未显现』并停报——不得直接宣布探针失效",
+   "outputs": [
+    "data/probe_limit_days.csv（全量限价生效日，逐股逐日）",
+    "data/probe_report.json（判定、对照、分区命中、sanity band）"
+   ],
+   "artifacts_policy": "过门后两个产物必须入仓（noBOM、LF）——门证据；缓存 data/prices/ 仍不入仓",
+   "stop_rule": "任一 gate 条件不满足 -> 停下游（不生成限值表、不进回测），全量落盘、报导师"
   }
  }
 }
