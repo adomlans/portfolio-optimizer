@@ -63,7 +63,7 @@ min   wᵀΣw + γ·‖w − w_prev‖₁
 | `src/shrinkage.py` | 协方差向对角目标收缩，δ 用验证集选 | 条件数/病态 1.4、2.6 |
 | `src/tuning.py` | 换手惩罚 γ 用验证集选（走前回测口径） | 模型选择 |
 | `src/validate.py` | 约束断言：权重合法、约束集可行性、TE 不超预算 | 约束 2.7 |
-| `tests/` | 90 个 pytest 用例（约束/成本记账/清洗/调参/自举/无前视/压力口径/宏观数据层） | — |
+| `tests/` | 117 个 pytest 用例（约束/成本记账/清洗/调参/自举/无前视/压力口径/宏观数据层） | — |
 | `src/bootstrap.py` | 块状自举：夏普/回撤置信区间与配对显著性检验 | 概率统计 |
 | `src/backtest.py` | 走前滚动回测 + 交易成本 + 换手统计 | 期望方差 3.2 |
 | `src/visualize.py` | 前沿图、权重图、净值曲线、TE 预算图 | — |
@@ -83,7 +83,7 @@ python main.py --source real                        # γ 与 δ 全自动选
 python main.py --source real --fee 0.002            # 改费率
 python main.py --source real --gamma 0.005          # 手动指定 γ（默认 auto）
 streamlit run app.py                                # 交互演示（localhost:8501）
-python -m pytest tests -q                           # 跑测试（90 个用例）
+python -m pytest tests -q                           # 跑测试（117 个用例）
 python scripts/check_app.py                         # 页面回归（10 组策略×数据源）
 python scripts/stress_test.py                       # 压力测试（指数口径；首次加 --refresh 拉行情）
 ```
@@ -132,11 +132,11 @@ python scripts/stress_test.py                       # 压力测试（指数口�
 `main.py` 里再断言它必须是 0。
 
 测试覆盖（规范核验环境 `C:\Users\lenovo\anaconda3\python.exe -X utf8 -m pytest tests -q -p no:cacheprovider`，
-115 passed；命令**写死解释器全路径**——裸 `python` 在本机 PATH 首位指向无 pytest 的解释器，
+117 passed；命令**写死解释器全路径**——裸 `python` 在本机 PATH 首位指向无 pytest 的解释器，
 同一条命令在不同会话会给出不同结果。输出首部本机两次复跑均出现
 `Windows fatal exception: code 0xc0000139`：机理是 pyarrow 19.0.0（2025-11-04 就在，
 早于 pymupdf 安装）DLL 解析失败、pandas 捕获后回退；**与本次 pymupdf 安装无关**（pymupdf 不引 pyarrow），
-**不影响结果**（115 passed）。噪声开始掩盖真实失败、或卡住核验者时，再议项目级 venv）：
+**不影响结果**（117 passed）。噪声开始掩盖真实失败、或卡住核验者时，再议项目级 venv）：
 
 - 约束断言本身：合法/非法权重、行业上限、基准与上限冲突；
 - 求解器产物：最小方差、风险厌恶、TE 预算下解出的权重都真的满足约束与 TE；
