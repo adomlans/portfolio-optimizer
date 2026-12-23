@@ -1,5 +1,27 @@
 # 约束均值-方差组合优化器
 
+## 30 秒版
+
+**定位**：风险配置工具，不是 alpha 生成器。约束均值-方差优化器——凸二次规划 + 走前回测 + 块状自举配对推断。
+
+**四个关键数字**（分层标注）：
+- 夏普差 +0.49（95% 区间 [+0.12, +0.88]，p=0.01）——V1 八 ETF 主回测，唯一统计显著结论
+- 117 个 pytest 用例，全部通过
+- 549 只个股、raw 与 hfq 各 1,002,994 行行情（V2 数据层，原始文件本地 `data/prices/` 不入仓）
+- 20,868 个限价日（v4 探针门，549 码全表；策略范围 8,861）
+
+**架构**：行情/公告 → 清洗与 PIT 名单 → 标定 spec → 探针门 → 限值表 → 回测（约束 QP + 走前 + 自举）
+
+**快速开始**：
+```text
+pip install -r requirements.txt
+python -m pytest tests -q        # 117 个用例
+streamlit run app.py             # 交互演示
+```
+
+本项目分两层：V1（论文与 8-ETF 主回测）作者主导、AI 辅助；V2（个股池数据层）预注册 + AI 双 agent
+工作流，详见 `00-先读我.md`。
+
 输入候选标的历史行情，输出满足约束的最优权重配置；核心是 Markowitz 均值-方差模型（凸二次规划），配上收缩估计、交易成本与换手惩罚，最后用走前滚动回测验证。
 
 - 合成数据：`python main.py`
@@ -131,8 +153,8 @@ python scripts/stress_test.py                       # 压力测试（指数口�
 `allow_fallback=True` 只留给"研究无解边界"这类场景，且回测会返回 `fallbacks` 计数，
 `main.py` 里再断言它必须是 0。
 
-测试覆盖（规范核验环境 `C:\Users\lenovo\anaconda3\python.exe -X utf8 -m pytest tests -q -p no:cacheprovider`，
-117 passed；命令**写死解释器全路径**——裸 `python` 在本机 PATH 首位指向无 pytest 的解释器，
+测试覆盖（规范核验环境 `python -X utf8 -m pytest tests -q -p no:cacheprovider`，
+117 passed；命令**指明带 pytest 的解释器**——裸 `python` 在本机 PATH 首位指向无 pytest 的解释器，
 同一条命令在不同会话会给出不同结果。输出首部本机两次复跑均出现
 `Windows fatal exception: code 0xc0000139`：机理是 pyarrow 19.0.0（2025-11-04 就在，
 早于 pymupdf 安装）DLL 解析失败、pandas 捕获后回退；**与本次 pymupdf 安装无关**（pymupdf 不引 pyarrow），

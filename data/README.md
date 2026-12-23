@@ -7,6 +7,8 @@
 既有文件（`index_prices.csv`、`real_prices.csv`、`sample_prices.csv`、`macro_raw.csv`、
 `macro_raw_meta.json`）属早期阶段（8 只 ETF 主回测与宏观探针），不在本文件范围内。
 
+> 本文件引用的 `.tmp/*` 日志与核验脚本均未入仓（gitignore），但全部可复跑再生；入仓留档以 `data/*_manifest.csv` / `data/*_meta.json` 与 git 历史为准。
+
 ## 文件清单
 
 | 文件 | 状态 | 用途 |
