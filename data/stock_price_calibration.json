@@ -1,6 +1,6 @@
 {
  "generated_at": "2026-12-22T07:54:42+08:00",
- "interpreter": "C:\\Users\\lenovo\\AppData\\Local\\Doubao\\User Data\\sandbox_runtime\\bases\\443d029cf52a32ab98529bf54f395ce1\\python\\python.exe",
+ "interpreter": "python 3.13.16 (sandbox runtime; absolute path redacted for public release)",
  "python": "3.13.16",
  "akshare_version": "1.20.78",
  "symbol_sina": "sz000001",
@@ -810,7 +810,13 @@
    "v4_admitted_at": "2026-12-22",
    "admitted_by": "导师裁决（检查点 36）：数据层探针口径修订，v1.1 策略预注册约束未动",
    "why": "v1 问『是不是 ST』（纯价格不可判）；v4 问『这天能不能交易』（限值表真正需要的问题）",
-   "scope_guard": "只改探针判据，不改预注册策略约束（单股 2%/≥50 股、行业 ±5pp、纯多、δ、成本、t+1 开盘+涨跌停拒单、300 只主范围）"
+   "scope_guard": "只改探针判据，不改预注册策略约束（单股 2%/≥50 股、行业 ±5pp、纯多、δ、成本、t+1 开盘+涨跌停拒单、300 只主范围）",
+   "redaction_2026_12_23": {
+    "date": "2026-12-23",
+    "change": "interpreter absolute sandbox path redacted for public release; replaced with environment description (python 3.13.16, sandbox runtime, akshare 1.20.78 unchanged)",
+    "spec_fields_unchanged": "all probe thresholds, eps, spec_commit_ref and v1.1 strategy constraints unchanged; only the interpreter field and this revision entry were modified",
+    "why": "remove local absolute path / username from public-facing spec file; recorded here so the edit is auditable, not silent"
+   }
   },
   "p_st_v1_superseded": {
    "status": "superseded（判据作废，参数与结果留档，勿复用）",
