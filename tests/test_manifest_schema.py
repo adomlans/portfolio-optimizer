@@ -51,9 +51,12 @@ def test_manifest_runtime_contract():
     `--min-obs 120` 会显式跳过该期，最终「没有任何一期成功建仓」硬失败。
     契约测试要的是能跑出一份 manifest，不是复刻冻结窗口，故取 2023 起。
 
-    临时目录不用 pytest 的 `tmp_path` fixture：该 fixture 在部分 Windows 沙箱/ACL
-    环境下创建即 PermissionError（与 pytest-cache-files-* 同源），会让全量 pytest
-    整体 EXIT=1。这里用标准库 `tempfile.TemporaryDirectory`，只换目录来源，断言不变。
+    临时目录既不用 pytest 的 `tmp_path`，也不用 `tempfile.TemporaryDirectory`：前者在
+    部分 Windows 沙箱/ACL 环境下创建即 PermissionError（与 pytest-cache-files-* 同源），
+    后者以 0o700 建目录、连子目录都可能建不进来，两者都会让全量 pytest 整体 EXIT=1。
+    这里在 `.tmp/` 下手建唯一目录、结束时 rmtree。另：子进程必须显式带 `-X utf8`——
+    manifest 里含 U+2212，Windows 下子进程默认 GBK，打印即 UnicodeEncodeError。
+    只改运行环境，断言一字不动。
     """
     # 临时目录不用 pytest 的 tmp_path、也不用 tempfile.TemporaryDirectory：
     # 二者在部分 Windows 沙箱/ACL 环境下建目录即 PermissionError（与
