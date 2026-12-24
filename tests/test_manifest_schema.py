@@ -12,9 +12,11 @@
     行情缓存在 .gitignore 内，fresh clone 没有 → 必须 skip 而不是失败。
 """
 import json
+import os
+import shutil
 import subprocess
 import sys
-import tempfile
+import uuid
 from pathlib import Path
 
 import pytest
@@ -53,9 +55,16 @@ def test_manifest_runtime_contract():
     环境下创建即 PermissionError（与 pytest-cache-files-* 同源），会让全量 pytest
     整体 EXIT=1。这里用标准库 `tempfile.TemporaryDirectory`，只换目录来源，断言不变。
     """
-    with tempfile.TemporaryDirectory(prefix="manifest_contract_") as td:
-        out = Path(td) / "out"
-        cmd = [sys.executable, str(SCRIPT),
+    # 临时目录不用 pytest 的 tmp_path、也不用 tempfile.TemporaryDirectory：
+    # 二者在部分 Windows 沙箱/ACL 环境下建目录即 PermissionError（与
+    # pytest-cache-files-* 同源），且 TemporaryDirectory 以 0o700 建目录后连
+    # 子目录都建不进来（本机实测）。这里用普通 mkdir 手工建唯一目录，断言不变。
+    scratch = ROOT / ".tmp"
+    scratch.mkdir(parents=True, exist_ok=True)
+    out = scratch / f"manifest_contract_{os.getpid()}_{uuid.uuid4().hex[:8]}"
+    try:
+        out.mkdir(parents=True, exist_ok=False)
+        cmd = [sys.executable, "-X", "utf8", str(SCRIPT),
                "--repo", str(ROOT), "--out", str(out),
                "--periods", "1", "--max-assets", "300", "--start", "2023-01-03",
                "--industry-map", str(ROOT / "data" / "industry_map.csv"),
@@ -74,3 +83,5 @@ def test_manifest_runtime_contract():
             assert cw.get(key), f"crosswalk.{key} 为空"
         assert "crosswalk_sha256" not in manifest, "manifest 仍输出已作废的平铺字段"
         assert manifest["nav_end"] is not None and manifest["nav_start"] is not None
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
