@@ -473,6 +473,7 @@ def main() -> int:
     pd.DataFrame(skips, columns=skip_cols).to_csv(out / "skips.csv", index=False, lineterminator="\n")
 
     manifest = {
+        "manifest_schema": 2,  # 2: crosswalk_sha256 -> crosswalk{...} 嵌套块（bbfe143 起）；读旧字段名会 KeyError，见 data/README §12.5
         "generated_at": pd.Timestamp.now(tz="Asia/Shanghai").isoformat(timespec="seconds"),
         "mode": "SKELETON — 目标函数与执行价口径待与 spec 对齐（见文件头 [SPEC-CHECK]）",
         "delta": a.delta, "step": a.step, "start": a.start, "warmup": a.warmup,

@@ -1015,6 +1015,12 @@ crosswalk；manifest 因此把该字段改记为结构化块
 `crosswalk.status = LEGACY_V1_EMPTY_NOT_USED`，并注明其 sha256 变化不代表行业绑定变化。
 据此，§5 及更早章节中「crosswalk 冻结」的历史论述**不适用于扩围回测**，新读者勿混用。
 
+**manifest schema 变更（非纯文案）**：顶层平铺字段 `crosswalk_sha256`
+已重命名为嵌套块 `crosswalk{path, sha256, status, NOTE}`，并在 manifest 顶层加
+`manifest_schema: 2`（`bbfe143` 起）。旧名作废——按 `manifest["crosswalk_sha256"]`
+读取的下游脚本会直接 `KeyError`；复现者请改读 `manifest["crosswalk"]["sha256"]`，
+或先按 `manifest_schema` 分流。仓内 `scripts/summarize_runs.py` 不读该字段，不受影响。
+
 东财格式映射（仅含 `eastmoney_industry` 列）仍走两段连接分支，但 crosswalk 未冻结
 时会在 `load_industry` 硬失败——这是设计冗余而非 bug：扩围冻结口径请用
 `data/industry_map.csv`，东财路线若重启，须先按原协议冻结 crosswalk 再跑。
