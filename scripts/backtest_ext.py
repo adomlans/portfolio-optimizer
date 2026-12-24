@@ -454,7 +454,11 @@ def main() -> int:
                 if not np.isnan(r):
                     hold += wi * r
         nav *= 1 + hold
-        r_eq = np.nanmean([close.at[d_next, c] / open_.at[e, c] - 1 for c in uni])
+        # 等权基准（v1.1 起对称口径）：基准同样连续持有、同样承担「决策日收盘 → 执行日开盘」
+        # 的隔夜跳空，故期收益取 close(d_now)/close(d_dec)。旧口径只取 open(e)→close(d_next)，
+        # 等于让基准白拿一段（A 股平均为负的）跳空，系统性高估基准约 0.7pp/年。
+        # 见 REVISION_LOG.md §2/§4-A 与 PAPER §9.1。
+        r_eq = np.nanmean([close.at[d_next, c] / close.at[d, c] - 1 for c in uni])
         nav_eq *= 1 + float(r_eq)
 
         if a.selfcheck:
@@ -487,6 +491,11 @@ def main() -> int:
         "delta_semantics": "δ 为收益缩放参数（等价于 max μ'w − (λ/2)w'Σw 中 δ=2/λ）；"
                            "与 V1 的收缩 δ 同名不同义，禁止混用",
         "window_days": a.warmup, "annualization": 252,
+        "bench_convention": "close_to_close_symmetric",
+        "bench_convention_note": "v1.1 起等权基准期收益 = close(下一决策日)/close(决策日)，"
+                                "与策略同样承担隔夜跳空；旧口径 open→close 会让基准少掉"
+                                "「决策日收盘→执行日开盘」一段，系统性高估约 0.7pp/年。"
+                                "见 REVISION_LOG.md §2/§4-A",
         "window_source": "PAPER L231「250 日窗口、21 日调仓」；年化仍 ×252（PAPER L224）",
         "max_assets": a.max_assets or None, "periods": len(nav_df),
         "spec": {"probe_version": pst["version"], "eps": pst["eps"],
