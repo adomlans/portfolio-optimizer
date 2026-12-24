@@ -144,7 +144,14 @@ def load_industry(repo: Path, map_path: str, bench_csv: str = ""):
 
 
 def normalize_capped(v, cap=CAP, tol=1e-10):
-    """求和为 1 且不越上限：先按比例缩到 <=cap，再把残余按剩余额度回填。"""
+    """求和为 1 且不越上限：先按比例缩到 <=cap，再把残余按剩余额度回填。
+
+    TODO(backlog): 本函数只保数值上限、不看行业桶，属「行业盲」。CAP=2% 时回填缺口
+    仅 1e-9 量级、对行业带无影响（五组基线不受影响）；但把 CAP 放宽做消融（实测
+    cap=10%）时，首期即把金融地产推出 ±5pp 行业带（FAIL 约束校验(目标)）。任何改
+    CAP 的实验都会撞到此处。真修法：归一化接收 bench_w/buckets 并在回填中尊重行业带，
+    且必须重跑五组基线。见 REVISION_LOG.md §4-C。
+    """
     v = np.clip(np.asarray(v, float), 0, cap)
     s = v.sum()
     if s <= 0:
