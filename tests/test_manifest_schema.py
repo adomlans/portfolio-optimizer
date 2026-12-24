@@ -14,6 +14,7 @@
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -40,31 +41,36 @@ def test_manifest_source_contract():
 
 
 @needs_prices
-def test_manifest_runtime_contract(tmp_path):
+def test_manifest_runtime_contract():
     """运行契约：跑 1 期（300 只上限），manifest 结构、状态码与口径字段必须成立。
 
     `--start 2023-01-03` 不是随意选的：默认起点 2019-12-17 配 `--max-assets 300`
     时，按代码排序取前 300 只里有较多后上市股票，250 日窗口覆盖率不足 →
     `--min-obs 120` 会显式跳过该期，最终「没有任何一期成功建仓」硬失败。
     契约测试要的是能跑出一份 manifest，不是复刻冻结窗口，故取 2023 起。
-    """
-    out = tmp_path / "out"
-    cmd = [sys.executable, str(SCRIPT),
-           "--repo", str(ROOT), "--out", str(out),
-           "--periods", "1", "--max-assets", "300", "--start", "2023-01-03",
-           "--industry-map", str(ROOT / "data" / "industry_map.csv"),
-           "--bench-csv", str(ROOT / "data" / "bench_weights_full.csv")]
-    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                          timeout=1800)
-    tail = (proc.stdout or "")[-2000:] + (proc.stderr or "")[-2000:]
-    assert proc.returncode == 0, f"backtest_ext 退出码 {proc.returncode}\n{tail}"
 
-    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["manifest_schema"] == 2
-    assert manifest["industry_constraint"] == "BOUND"
-    cw = manifest["crosswalk"]
-    assert cw["status"] == "LEGACY_V1_EMPTY_NOT_USED"
-    for key in ("path", "sha256", "NOTE"):
-        assert cw.get(key), f"crosswalk.{key} 为空"
-    assert "crosswalk_sha256" not in manifest, "manifest 仍输出已作废的平铺字段"
-    assert manifest["nav_end"] is not None and manifest["nav_start"] is not None
+    临时目录不用 pytest 的 `tmp_path` fixture：该 fixture 在部分 Windows 沙箱/ACL
+    环境下创建即 PermissionError（与 pytest-cache-files-* 同源），会让全量 pytest
+    整体 EXIT=1。这里用标准库 `tempfile.TemporaryDirectory`，只换目录来源，断言不变。
+    """
+    with tempfile.TemporaryDirectory(prefix="manifest_contract_") as td:
+        out = Path(td) / "out"
+        cmd = [sys.executable, str(SCRIPT),
+               "--repo", str(ROOT), "--out", str(out),
+               "--periods", "1", "--max-assets", "300", "--start", "2023-01-03",
+               "--industry-map", str(ROOT / "data" / "industry_map.csv"),
+               "--bench-csv", str(ROOT / "data" / "bench_weights_full.csv")]
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=1800)
+        tail = (proc.stdout or "")[-2000:] + (proc.stderr or "")[-2000:]
+        assert proc.returncode == 0, f"backtest_ext 退出码 {proc.returncode}\n{tail}"
+
+        manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+        assert manifest["manifest_schema"] == 2
+        assert manifest["industry_constraint"] == "BOUND"
+        cw = manifest["crosswalk"]
+        assert cw["status"] == "LEGACY_V1_EMPTY_NOT_USED"
+        for key in ("path", "sha256", "NOTE"):
+            assert cw.get(key), f"crosswalk.{key} 为空"
+        assert "crosswalk_sha256" not in manifest, "manifest 仍输出已作废的平铺字段"
+        assert manifest["nav_end"] is not None and manifest["nav_start"] is not None
