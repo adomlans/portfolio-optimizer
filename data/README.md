@@ -1006,6 +1006,17 @@ sha256 `6d278daf344e620cc354354a603464b68e96738a4c7dde4b0a160a1c1ce1f185`）
 不作 alpha 声明（δ 反向已归因：Spearman(μ₂₅₀, 下期收益) 均值 +0.004，见
 `scripts/diag_mu.py` 与 PAPER §9.1）。
 
+**超额数字的口径归属（必读）**：上表 `+3.17% / −0.24%` 是两条净值的**几何**年化，
+两者之差（几何超额）= **+3.41pp**，这才是对外引用的那个数；`+3.36pp` 是 Brinson
+**算术**毛超额、`+2.19pp` 是算术净超额、`+1.22pp` 是复利修正，三者不可与 +3.41pp
+互换。恒等式与精确值见仓根 `REVISION_LOG.md` §2。
+
+**基准口径（现行 = 不对称，已知偏差）**：`nav_eq` 的期收益只取
+`close(d_next)/open(e) − 1`，缺「决策日收盘 → 执行日开盘」一段，而等权基准同样
+连续持有、同样承担隔夜跳空。实测该段对等权为 −0.70pp/年、对组合 −0.63pp/年
+（差 +0.08pp、t=+0.24），即**基准被高估约 0.70pp/年**。对称口径修订排入
+`REVISION_LOG.md` §4-A（v1.1），改后本表数字需重算。
+
 ### 12.5 crosswalk 已降级：扩围不使用 `industry_crosswalk.csv`
 
 `data/industry_crosswalk.csv` 仍是仅有表头（`eastmoney_industry,csi2016_bucket,note`）的
