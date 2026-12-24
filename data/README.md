@@ -1005,3 +1005,16 @@ sha256 `6d278daf344e620cc354354a603464b68e96738a4c7dde4b0a160a1c1ce1f185`）
 **全区间不跑赢等权**，2022+ 超额成因未逐项拆解——扩围结果只作可行性验证，
 不作 alpha 声明（δ 反向已归因：Spearman(μ₂₅₀, 下期收益) 均值 +0.004，见
 `scripts/diag_mu.py` 与 PAPER §9.1）。
+
+### 12.5 crosswalk 已降级：扩围不使用 `industry_crosswalk.csv`
+
+`data/industry_crosswalk.csv` 仍是仅有表头（`eastmoney_industry,csi2016_bucket,note`）的
+空表，是 V1/任务 5「东财行业词表 → crosswalk」路线的遗留物。扩围冻结后，行业绑定
+**直接走 `data/industry_map.csv` 的 `csi2016_bucket` 列（代码→桶直读）**，不经过
+crosswalk；manifest 因此把该字段改记为结构化块
+`crosswalk.status = LEGACY_V1_EMPTY_NOT_USED`，并注明其 sha256 变化不代表行业绑定变化。
+据此，§5 及更早章节中「crosswalk 冻结」的历史论述**不适用于扩围回测**，新读者勿混用。
+
+东财格式映射（仅含 `eastmoney_industry` 列）仍走两段连接分支，但 crosswalk 未冻结
+时会在 `load_industry` 硬失败——这是设计冗余而非 bug：扩围冻结口径请用
+`data/industry_map.csv`，东财路线若重启，须先按原协议冻结 crosswalk 再跑。

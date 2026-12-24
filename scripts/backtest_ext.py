@@ -7,13 +7,14 @@ manifest 同步记录，禁止静默采用。
 
 已实现的纪律项
   1. 单股 2% + 纯多 + 满仓（sum w = 1）；持股数 >= 50 断言（2% 上限下数学必然，仍显式校验）
-  2. 行业 ±5pp：相对「中证 2016 行业分类权重」的基准行业权重；crosswalk 为空 -> 直接退出，
-     除非显式 --ack-no-industry-constraint（后果写进 manifest，绝不静默丢约束）
+  2. 行业 ±5pp：相对「中证 2016 行业分类权重」的基准行业权重；扩围冻结口径走
+     --industry-map 的 csi2016_bucket 直读（代码->桶），不经 crosswalk（见 §12.5）；
+     无映射且未显式 --ack-no-industry-constraint -> 直接退出（后果写进 manifest，绝不静默丢约束）
   3. 成本：买入 10bp / 卖出 20bp，按成交名义金额扣减
   4. 执行：决策在 d 收盘，t+1 开盘成交；命中限值表则该名当日不可交易
      （买入被拒 = 维持 0；卖出被拒 = 维持原权重），拒单计数与拒单率单列输出
   5. 限值表按 (code, date) 全表查（549 码），不依赖 in_membership 列（导师 J3 前瞻规则）
-  6. run manifest：spec 版本 / eps / limit_table sha256 / crosswalk sha256 / 全部开关
+  6. run manifest：spec 版本 / eps / limit_table sha256 / industry_map sha256 / crosswalk 遗留状态 / 全部开关
 
 [SPEC-CHECK] 待与预注册 v1.1 原文对齐的占位项
   - 目标函数形式：当前 max δ·(μ'w) − w'Σw，δ=0 退化为最小方差；δ 的缩放口径待确认
@@ -124,10 +125,13 @@ def load_industry(repo: Path, map_path: str, bench_csv: str = ""):
     m = pd.read_csv(mp, dtype=str)
     if "csi2016_bucket" in m.columns:                      # 直接给桶（中证源的情况）
         code2bucket = {r["stock_code"]: r["csi2016_bucket"] for r in m.to_dict("records")}
-    elif "eastmoney_industry" in m.columns:                # 两段连接（东财源的情况）
+    elif "eastmoney_industry" in m.columns:                # 两段连接（东财源的情况，V1/任务 5 遗留路径）
+        # 扩围冻结版不用此分支：industry_map.csv 已直接给 csi2016_bucket（见上分支）。
+        # 拿东财格式表来跑时 crosswalk 必须先冻结，否则此处 FAIL——设计冗余，非 bug。
         cw = pd.read_csv(repo / "data" / "industry_crosswalk.csv", dtype=str)
         if cw.empty:
-            raise SystemExit("FAIL: 有 industry_map 但 crosswalk 仍为空——行业→桶 无法完成")
+            raise SystemExit("FAIL: 有 industry_map 但 crosswalk 仍为空——行业→桶 无法完成。"
+                             "扩围冻结口径请改用含 csi2016_bucket 列的 data/industry_map.csv")
         ind2bucket = dict(zip(cw["eastmoney_industry"], cw["csi2016_bucket"]))
         code2bucket = {r["stock_code"]: ind2bucket.get(r["eastmoney_industry"], "UNMAPPED")
                        for r in m.to_dict("records")}
@@ -254,7 +258,7 @@ def main() -> int:
         print(f"[EXCLUDE] 整只排除 {len(excl)} 个代码（敏感度测试）")
     code2bucket, bench_by_month = load_industry(repo, a.industry_map, a.bench_csv)
     if code2bucket is None and not a.ack_no_industry_constraint:
-        raise SystemExit("FAIL: 未提供 --industry-map（且 crosswalk 为空）——行业 ±5pp 无法绑定。\n"
+        raise SystemExit("FAIL: 未提供 --industry-map——行业 ±5pp 无法绑定（crosswalk 降级不参与扩围绑定，见 §12.5）。\n"
                          "  这不是可忽略项：要么等任务 5 冻结映射，要么显式加 --ack-no-industry-constraint 并在论文登记偏离。")
 
     ref = repo / "data" / "prices" / "hfq" / "600519.csv.gz"
@@ -483,9 +487,15 @@ def main() -> int:
         "industry_map": {
             "path": a.industry_map or None,
             "sha256": sha256(Path(a.industry_map)) if a.industry_map else None,
-            "NOTE": "SYNTHETIC 文件仅用于自测代码路径，正式跑必须换成冻结后的真实映射",
+            "NOTE": "实际行业绑定以本字段 path/sha256 为准；扩围冻结口径为 data/industry_map.csv（536 中证 + 13 人工 MANUAL_FROZEN）",
         } if a.industry_map else None,
-        "crosswalk_sha256": sha256(repo / "data" / "industry_crosswalk.csv"),
+        "crosswalk": {
+            "path": "data/industry_crosswalk.csv",
+            "sha256": sha256(repo / "data" / "industry_crosswalk.csv"),
+            "status": "LEGACY_V1_EMPTY_NOT_USED",
+            "NOTE": "扩围行业绑定走 --industry-map 的 csi2016_bucket 直读（代码->桶），不经 crosswalk；"
+                    "本字段仅留作 V1 遗留空表溯源，其值变化不代表行业绑定变化。见 data/README §12.5",
+        },
         "reject": {"candidates": rej_cand, "rejected": rej_total,
                    "rate": round(rej_total / rej_cand, 6) if rej_cand else 0.0},
         "skipped": {"count": len(skips), "min_obs": a.min_obs,
