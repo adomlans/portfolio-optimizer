@@ -1,0 +1,34 @@
+name: CI
+
+# 第一版只做一件事：证明"别人 clone 下来能不能过"。
+# 范围刻意收窄——只跑现有 119 项单测 + 页面自检，
+# 不含文档数字校验（那属于 P1，单独 PR 通过后再接入），不含 Windows 矩阵（先跑 ubuntu-latest）。
+on:
+  push:
+    branches: [main, 'ci/**', 'chore/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+
+      - name: 安装依赖（requirements.txt 已 pin 版本）
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 单元测试（119 项）
+        run: python -X utf8 -m pytest -q
+
+      - name: 页面自检（V1 双数据源 5 策略 + V2 五 tab）
+        run: python -X utf8 scripts/check_app.py
