@@ -21,7 +21,9 @@
 | 个股日行情（V2） | 新浪 `stock_zh_a_hist_sina`（raw + hfq 双列） | `data/prices_manifest.csv`（sha256）、`data/prices_fetch_log.csv`；原始文件本地 `data/prices/` 不入仓 | 549 码，raw 与 hfq 各 1,002,994 行，2018-12-03 ~ 2026-12-21，0 失败 |
 | 涨跌停限值表 | v4 探针（spec `data/stock_price_calibration.json`，`spec_commit_ref=3fb676f…`） | `data/limit_table.csv` + `data/limit_table_meta.json` | 20,868 行（549 码全表）；策略范围 `in_membership=1` 共 8,861 行 |
 | 沪市名称历史 | 新浪 `stock_info_change_name` | `data/sse_name_history.csv`、`data/sse_st_identity.csv` | 316 只沪市股，曾 ST / *ST 身份集 34 只 |
-| 行业词表 / crosswalk | 东财（任务 5，限流受阻） | `data/industry_crosswalk.csv`（仅表头） | **未完成**：±5pp 行业约束未绑定，扩围回测待任务 5 |
+| 行业归属（V2） | 中证移动端 `security-industry-search` 接口（536 只）+ 人工补录 13 只 | `data/industry_map.csv`（549）、`data/industry_map_csindex.csv`、`data/industry_map_manual.csv` | **已完成并冻结**：549 只全覆盖，sha256 `cf780b83…` |
+| 行业权重（V2） | 中证月报 35 个月 + 自建流通市值 97 个月（官方标定去偏） | `data/bench_weights_full.csv`、`data/bench_bias_calibration.csv`、`data/sector_weights_selfmade.csv` | 97 个月，official 35 / selfmade_adj 61 / selfmade_raw 1 |
+| 东财行业 crosswalk（任务 5） | 东方财富（IP 层封禁，6 发 / 4 日期） | `data/industry_crosswalk.csv`（仅表头） | **已作废**：数据源不可用，不再追加；行业归属改由上述中证口径承担 |
 
 ## 分发政策
 
