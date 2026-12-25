@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """扩围回测骨架（阶段 18 后续）—— 本地零网络，供导师审阅/接管。
 
 定位：把 v1.1 预注册约束在 300 只个股池上「接上电」的可运行骨架，
@@ -58,6 +57,42 @@ def load_panel(repo: Path, codes: list[str], calendar: pd.DatetimeIndex):
         close[c] = d["close"].astype(float)
         open_[c] = d["open"].astype(float)
     return pd.DataFrame(close), pd.DataFrame(open_)
+
+
+def load_amount_panel(repo: Path, codes: list[str], calendar: pd.DatetimeIndex):
+    """装载 hfq 成交额面板（元，列 = 代码）。只有 --top-amount 稳健性口径才需要。
+
+    用 hfq 目录：成交额本身不受复权影响（复权只改价格列），与 load_panel 同源即可。
+    """
+    amt = {}
+    for c in codes:
+        f = repo / "data" / "prices" / "hfq" / f"{c}.csv.gz"
+        if not f.exists():
+            continue
+        d = pd.read_csv(f, usecols=["date", "amount"])
+        d["date"] = pd.to_datetime(d["date"])
+        amt[c] = d.set_index("date")["amount"].astype(float).reindex(calendar)
+    return pd.DataFrame(amt)
+
+
+def top_by_amount(uni, amount, d, n, window):
+    """预注册稳健性口径：按截至决策日 d 的 trailing `window` 日均成交额取前 n 只。
+
+    为什么是"截至 d"：d 日收盘时当日成交额已知，用它是无前视的；换成"全样本前 50"
+    就是拿未来数据选股（幸存者/流动性的双重偏差）。
+
+    成交额缺失（新股、长期停牌）按 0 处理 = 不入选，不做插补——插补等于凭空给它成交量。
+    返回按代码排序，与主口径 `sorted(uni)` 的列顺序保持一致，便于逐期对比。
+    """
+    if n <= 0 or not uni:
+        return sorted(uni)
+    scored = []
+    for c in uni:
+        s = amount.loc[:d, c].iloc[-window:] if c in amount.columns else None
+        v = 0.0 if s is None or not len(s) else float(s.mean())
+        scored.append((-np.inf if np.isnan(v) else -v, c))
+    scored.sort()
+    return sorted(c for _, c in scored[:n])
 
 
 def membership(repo: Path) -> dict[str, list[tuple[pd.Timestamp, pd.Timestamp]]]:
@@ -237,6 +272,9 @@ def main() -> int:
     ap.add_argument("--step", type=int, default=21)
     ap.add_argument("--periods", type=int, default=0, help="0 = 全跑")
     ap.add_argument("--max-assets", type=int, default=0, help="smoke 用：每期最多取前 N 只（按代码排序）")
+    ap.add_argument("--top-amount", type=int, default=0, metavar="N",
+                    help="稳健性口径（预注册 §2.1）：每期按 trailing 250 日均成交额取前 N 只；"
+                         "默认 0 = 主口径全池。与 --max-assets 互斥；不计入证伪判据")
     ap.add_argument("--industry-map", default="", help="股票→行业映射 csv（stock_code + csi2016_bucket 或 eastmoney_industry）")
     ap.add_argument("--bench-csv", default="", help="外部月度行业基准宽表（month + 十桶列，百分数）")
     ap.add_argument("--ack-no-industry-constraint", action="store_true")
@@ -287,6 +325,20 @@ def main() -> int:
     close = close.dropna(axis=1, how="all")
     open_ = open_.reindex(columns=close.columns)
 
+    if a.top_amount and a.max_assets:
+        raise SystemExit("FAIL: --top-amount 与 --max-assets 互斥（前者是预注册稳健性口径，后者只是 smoke）")
+    if a.top_amount and a.top_amount * CAP <= 1 + 1e-9:
+        raise SystemExit(
+            f"FAIL: --top-amount {a.top_amount} 与单股上限 {CAP:.0%} 数学上不相容。\n"
+            f"  {a.top_amount} × {CAP:.0%} = {a.top_amount * CAP:.0%} ≤ 100%，可行域只剩「每只恰好 {CAP:.0%}」这个点，\n"
+            "  最小方差会退化成等权；且全区间实测有 10/81 期可投股票掉到 48~49 只（停牌/覆盖率<80%），那几期直接无解。\n"
+            "  这是预注册 §2.1（成交额前 50）与 §4（单股 2%）之间的条款冲突，须改条款（重开版本 + changelog），\n"
+            "  不能靠在代码里偷偷放宽 cap 解决。详见 V2-扩围回测报告.md §11。")
+    amount = None
+    if a.top_amount:
+        amount = load_amount_panel(repo, codes, calendar).reindex(columns=close.columns)
+        print(f"[TOP-AMOUNT] 稳健性口径：每期取 trailing {a.warmup} 日均成交额前 {a.top_amount} 只")
+
     nav, nav_eq, nav_rows, trade_rows, reject_rows = 1.0, 1.0, [], [], []
     skips = []
     skip_cols = ["date", "n_assets", "n_obs", "need_obs", "reason"]
@@ -300,6 +352,8 @@ def main() -> int:
         if excl:
             uni = [c for c in uni if c not in excl]
         uni = sorted(uni)[: a.max_assets] if a.max_assets else sorted(uni)
+        if a.top_amount:
+            uni = top_by_amount(uni, amount, d, a.top_amount, a.warmup)
         # D-d：宇宙只用决策日 close 筛选（无前视）；t+1 无开盘 = 停牌，与限价日同处理为不可交易
         blocked = {c for c in (set(uni) | set(w)) if np.isnan(open_.at[e, c])} if e in open_.index else set()
 

@@ -19,6 +19,8 @@ line-length = 88
 # 收窄成 `except (ValueError, SolverError)` 会让"某后端以意外方式失败"从"换下一个"
 # 变成"整个回测崩掉"——行为边界变了，不是风格问题。见 src/model.py:105,199。
 "src/model.py" = ["BLE001", "S112"]
+# 同一个模式：backtest_ext.py 依次试 CLARABEL / OSQP / SCS，全失败才报错退出。
+"scripts/backtest_ext.py" = ["BLE001", "S112"]
 
 # 一页纸文案的跨行字符串就是排版本身，加括号只让 diff 更吵。
 "src/onepager.py" = ["ISC004"]
