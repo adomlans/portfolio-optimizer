@@ -93,7 +93,7 @@ python scripts/backtest_ext.py --repo . --out .tmp/v11/full2022 --periods 58 \
 文档中的测试数随版本漂移，完整链条（文档证据与日志证据并列，不只留漂亮链条）：
 
 - 文档证据：51/39 → 60 → 90（由 `.tmp/readme_fix.py`、`patch_7cc1706.py` 锚点证实）。
-- 日志实证：80 → 81 → 90 → 101 → 103 → 105（`b5ed4f9`：10 failed, 105 passed）→ 115 → 117 → 119（`c023591` 补 `tests/test_manifest_schema.py` 2 例）。
+- 日志实证：80 → 81 → 90 → 101 → 103 → 105（`b5ed4f9`：10 failed, 105 passed）→ 115 → 117 → 119（`c023591` 补 `tests/test_manifest_schema.py` 2 例）→ 125（`test_reproducibility.py` 6 例）。
 - 两处不完美环节如实保留：`b5ed4f9` 日志未全绿但 README 已写 115 passed（首个全绿 115 = `965b31c`）；
   `a5156b8` 为 90 passed + 6 errors。
-- 当前基线：**119 passed**（其中 117 为 `4340d22` 基线，119 含 manifest 字段契约 2 例）。
+- 当前基线：**125 passed**（117 为 `4340d22` 基线；119 含 manifest 字段契约 2 例；125 再加 `tests/test_reproducibility.py` 6 例）。

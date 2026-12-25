@@ -144,3 +144,20 @@
   3.42 + 0.74 ≈ **4.16**。两套末值差 0.04pp 属复利近似，故 §5 表列示 4.12 并加"对外 4.16"脚注，
   不做逐项重算（逐项重算需另一个分解器批次，本轮不做）。
 
+
+---
+
+## 6. 工程加固：CI + 统一入口 + 后端锁定（**不改任何数字**，2026-12-25）
+
+本节登记的是**工程侧**改动：不改判据、不重跑回测、不碰 `data/` 冻结文件、不动五个超额值。
+之所以进本日志，是因为其中两条会改变"别人复现时的默认环境"，属于可复现性口径。
+
+| 项 | 内容 | 对数字的影响 |
+|---|---|---|
+| CI | 新增 `.github/workflows/ci.yml`：`ubuntu-latest` + Python 3.13，只跑 `pytest -q` 与 `scripts/check_app.py`；**不含**文档数字校验（P1 单独批次） | 无 |
+| 统一入口 | 新增 `scripts/repro.ps1`（`test`/`check-app`/`check-all`/`check-data`/`reproduce`/`v2-tables`）；本机 Bash 不可用，故不引入 Makefile | 无 |
+| 后端锁定 | `requirements.txt` 新增 `osqp==1.0.5`。`src/model.py:116-133` 显式指定 `cp.OSQP`（`eps_abs/eps_rel=1e-8`），但 osqp 包此前未 pin | 锁的是逐位复现；本机实测权重不变 |
+| 测试 | 新增 `tests/test_reproducibility.py` 6 例：种子同值逐位一致、换 seed 必不同、配对自举 CI 可重复、`OSQP` 必须安装、`_solve` 实际后端必须是 `OSQP`、最小方差权重逐位可重复。测试数 119 → **125** | 无 |
+
+- 已知环境噪声：本机 pytest 输出首部有 `Windows fatal exception: code 0xc0000139`（pyarrow DLL 解析失败、pandas 捕获后回退），**不影响结果**，125 passed 照常。
+- 未做（等导师改进地图裁决）：文档数字校验脚本、golden output 对比、akshare 可选路径文档化、git 历史作者名声明、分支保护规则。
