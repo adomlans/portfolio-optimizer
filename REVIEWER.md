@@ -67,7 +67,7 @@
 
 ```text
 pip install -r requirements.txt
-python -X utf8 -m pytest -q                 # 期望：143 passed
+python -X utf8 -m pytest -q                 # 期望：143 passed（fresh clone 首次为 142 passed, 1 skipped，见下）
 python -X utf8 scripts/check_app.py         # 期望：FAILED: 0（V2 页五 tab 全部签过）
 python -X utf8 main.py --source real        # 重跑 V1 主回测（需 data/real_prices.csv，已在仓）
 streamlit run app.py                        # 交互演示（V1 页 + V2 页五 tab）
@@ -123,3 +123,14 @@ python -X utf8 scripts/attrib_window.py --help   # 归因脚本用法
 ---
 
 *本文件只做导航，不含任何新数字；所有数字以仓库内原件为准。*
+
+**新读者会撞到的两件事（2026-12-25 用干净克隆实测，不是推测）**
+
+1. **fresh clone 首次跑测试是 `142 passed, 1 skipped`，不是 `143 passed`。**
+   skip 的是 `tests/test_manifest_schema.py:45`，理由写着"缺 `data/prices` 行情缓存（`.gitignore` 排除，fresh clone 不炸）"。
+   `data/real_prices.csv` 在仓里，但 `data/prices` 逐股缓存不在——这是**刻意设计**：没有缓存就 skip，不假装通过。本机带缓存时才是 `143 passed`。
+
+2. **Windows 上若环境里装了 `ortools`，跑测试会打 4 段 `Windows fatal exception: code 0xc0000139`。**
+   来源是 cvxpy 探测 GLOP 求解器时加载 `ortools` 的 DLL 失败（入口点缺失），被 cvxpy 捕获、当作"该求解器未安装"。
+   不影响任何结论：`cvxpy.installed_solvers()` 仍是 `['CLARABEL','GUROBI','OSQP','SCIPY','SCS']`，而本仓只用 OSQP（QP 路径）与 CLARABEL（锥路径），GLOP 从未参与；测试仍全绿、0 warning。Linux CI 无 `ortools`，不会出现这段。
+   **看到这段不必惊慌，它不是崩溃。**
