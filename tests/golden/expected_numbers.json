@@ -1,6 +1,12 @@
 {
   "_frozen_at": "2026-12-25",
   "_meta": {
+    "artifact_sha256": {
+      "outputs/run_manifest.json": "e4460a838b43d20b1f3df0980f0975ebf06f3b3b438a94bb3c433af6e5adcec8",
+      "outputs/v2/attrib_first20.csv": "5a3ea1df32e55aec921fd6b3ed009b936a4baba40aebf87780a4809503440736",
+      "outputs/v2/summary.csv": "cc86531e45e8330f17bc83002fb860f574dee3498d1207b94b14e1f12f7a3bc2"
+    },
+    "artifact_sha256_note": "仅记录指纹，不做断言：值级守卫是 guard_test（容差 1e-9/1e-6）；产物合法重算后指纹变化是正常的，不该因此判红，也不该悄悄改写此处。",
     "frozen_at": "2026-12-25",
     "generate_note": "从上述产物逐字段抄录（容差 1e-9）；改数必须同时改本文件并在 REVISION_LOG.md 登记，见 §8.5",
     "guard_test": "tests/test_golden_numbers.py",
