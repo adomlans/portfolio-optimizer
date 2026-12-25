@@ -40,6 +40,28 @@ IND_TOL = 0.05      # 行业 ±5pp（下单时刻的硬约束，对求解器输�
 POST_TOL = 0.002    # 成交后行业带的机械容差 20bp（取整/现金）；不可交易股造成的撑开另按 explain 计量
 
 
+def top_amount_infeasible(n: int, cap: float = CAP) -> str | None:
+    """「成交额前 N」在当前单股上限下是否数学不可行：不可行返回原因，可行返回 None。
+
+    抽成纯函数的原因：这条门禁的**文案本身就是契约**——它要告诉后来者"不能靠放宽 cap
+    绕过，只能改条款"。埋在 main() 里就只能跑整套回测才测得到，文案写错了也没人发现。
+    测试钉在 tests/test_top_amount.py::test_gate_message_is_pinned。
+    """
+    if n and n * cap <= 1 + 1e-9:
+        return (
+            f"--top-amount {n} 与单股上限 {cap:.0%} 数学上不相容。\n"
+            f"  {n} × {cap:.0%} = {n * cap:.0%} ≤ 100%，可行域只剩「每只恰好 {cap:.0%}」这个点，\n"
+            "  最小方差会退化成等权；且全区间实测有 10/81 期可投股票掉到 48~49 只"
+            "（停牌/覆盖率<80%），那几期直接无解。\n"
+            "  这是预注册 §2.1（成交额前 50）与 §4（单股 2%）之间的条款冲突，"
+            "只能改条款（重开版本 + changelog），\n"
+            "  不能靠在代码里偷偷放宽 cap 解决。2026-12-25 已裁决「不执行」"
+            "（V2-扩围回测报告.md §11.4）；\n"
+            "  若要重启，须先走 v1.2 条款修订，不得就地改 CAP 或 N。"
+        )
+    return None
+
+
 def sha256(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else "MISSING"
 
@@ -109,9 +131,33 @@ def is_member(mem, code, d) -> bool:
     return any(a <= d < b for a, b in mem.get(code, []))
 
 
-def load_limit_set(repo: Path) -> set[tuple[str, pd.Timestamp]]:
+def load_limit_set(repo: Path, exec_price: str = "open"):
+    """返回 (限价集, 纯 open_lock 集)。
+
+    exec_price="open"（预注册主口径 t+1 开盘）：三条子句全拦——"开盘即封"直接挡掉
+    t+1 开盘成交，保守超集正确。
+    exec_price="close"（§3.1 敏感性 t+1 收盘）：只拦 up_lock / down_lock 两族（收在
+    天花板/地板上，收盘价确实成交不了）；"开盘即封"对收盘价成交不构成障碍，必须排除，
+    否则就是拿开盘口径的判据去拦收盘口径的单（口径拼盘）。表文件与 sha256 不动，
+    只按 clause 列过滤。见 V2-扩围回测报告.md §11.5。
+    """
     lt = pd.read_csv(repo / "data" / "limit_table.csv", dtype={"stock_code": str})
-    return {(c, pd.Timestamp(d)) for c, d in zip(lt["stock_code"], lt["date"])}
+    cl = lt["clause"].fillna("")
+    close_side = cl.str.contains("up_lock", regex=False) | cl.str.contains(
+        "down_lock", regex=False
+    )
+    pure = lt.loc[~close_side]
+    pure_open = {
+        (c, pd.Timestamp(d)) for c, d in zip(pure["stock_code"], pure["date"])
+    }
+    if exec_price == "close":
+        n_in = int((pd.to_numeric(pure["in_membership"]) == 1).sum())
+        print(
+            f"[LIMIT] 收盘口径：只拦 up_lock/down_lock；排除纯 open_lock {len(pure)} 行"
+            f"（其中 in_membership=1 共 {n_in} 行）"
+        )
+        lt = lt[close_side]
+    return {(c, pd.Timestamp(d)) for c, d in zip(lt["stock_code"], lt["date"])}, pure_open
 
 
 BUCKETS = ["能源", "原材料", "工业", "可选消费", "主要消费",
@@ -275,6 +321,9 @@ def main() -> int:
     ap.add_argument("--top-amount", type=int, default=0, metavar="N",
                     help="稳健性口径（预注册 §2.1）：每期按 trailing 250 日均成交额取前 N 只；"
                          "默认 0 = 主口径全池。与 --max-assets 互斥；不计入证伪判据")
+    ap.add_argument("--exec-price", choices=["open", "close"], default="open",
+                    help="执行时点价格：open = 预注册主口径 t+1 开盘（默认）；"
+                         "close = §3.1 敏感性口径 t+1 收盘（不计入证伪判据，须用 --out 指到独立目录）")
     ap.add_argument("--industry-map", default="", help="股票→行业映射 csv（stock_code + csi2016_bucket 或 eastmoney_industry）")
     ap.add_argument("--bench-csv", default="", help="外部月度行业基准宽表（month + 十桶列，百分数）")
     ap.add_argument("--ack-no-industry-constraint", action="store_true")
@@ -295,7 +344,7 @@ def main() -> int:
     pst = spec["batch_probes"]["p_st"]
 
     mem = membership(repo)
-    limits = load_limit_set(repo)
+    limits, pure_open = load_limit_set(repo, a.exec_price)
     excl = set()
     if a.exclude_codes:
         ec = pd.read_csv(a.exclude_codes, dtype=str)
@@ -324,17 +373,17 @@ def main() -> int:
     close, open_ = load_panel(repo, codes, calendar)
     close = close.dropna(axis=1, how="all")
     open_ = open_.reindex(columns=close.columns)
+    # 执行时点价格（预注册：t+1 开盘；§3.1 敏感性：t+1 收盘）。
+    # 下面「旧仓段 / 成交基价 / 持有基价 / blocked」四处的价格必须一起切，禁止拼口径。
+    exec_px = open_ if a.exec_price == "open" else close
+    if a.exec_price != "open":
+        print(f"[EXEC-PRICE] 执行时点 = t+1 {a.exec_price}（§3.1 稳健性口径，不计入判据）")
 
     if a.top_amount and a.max_assets:
         raise SystemExit("FAIL: --top-amount 与 --max-assets 互斥（前者是预注册稳健性口径，后者只是 smoke）")
-    if a.top_amount and a.top_amount * CAP <= 1 + 1e-9:
-        raise SystemExit(
-            f"FAIL: --top-amount {a.top_amount} 与单股上限 {CAP:.0%} 数学上不相容。\n"
-            f"  {a.top_amount} × {CAP:.0%} = {a.top_amount * CAP:.0%} ≤ 100%，可行域只剩「每只恰好 {CAP:.0%}」这个点，\n"
-            "  最小方差会退化成等权；且全区间实测有 10/81 期可投股票掉到 48~49 只（停牌/覆盖率<80%），那几期直接无解。\n"
-            "  这是预注册 §2.1（成交额前 50）与 §4（单股 2%）之间的条款冲突，只能改条款（重开版本 + changelog），\n"
-            "  不能靠在代码里偷偷放宽 cap 解决。2026-12-25 已裁决「不执行」（V2-扩围回测报告.md §11.4）；\n"
-            "  若要重启，须先走 v1.2 条款修订，不得就地改 CAP 或 N。")
+    _infeasible = top_amount_infeasible(a.top_amount)
+    if _infeasible:
+        raise SystemExit("FAIL: " + _infeasible)
     amount = None
     if a.top_amount:
         amount = load_amount_panel(repo, codes, calendar).reindex(columns=close.columns)
@@ -355,19 +404,19 @@ def main() -> int:
         uni = sorted(uni)[: a.max_assets] if a.max_assets else sorted(uni)
         if a.top_amount:
             uni = top_by_amount(uni, amount, d, a.top_amount, a.warmup)
-        # D-d：宇宙只用决策日 close 筛选（无前视）；t+1 无开盘 = 停牌，与限价日同处理为不可交易
-        blocked = {c for c in (set(uni) | set(w)) if np.isnan(open_.at[e, c])} if e in open_.index else set()
+        # D-d：宇宙只用决策日 close 筛选（无前视）；t+1 无执行价 = 停牌，与限价日同处理为不可交易
+        blocked = {c for c in (set(uni) | set(w)) if np.isnan(exec_px.at[e, c])} if e in exec_px.index else set()
 
-        # 1) 隔夜跳空：旧权重承担
+        # 1) 隔夜/日内间隔：旧权重承担 决策日收盘 → 执行时点
         port_gap = 0.0
         for c, wi in w.items():
-            if c in close.columns and not np.isnan(open_.at[e, c]) and not np.isnan(close.at[d, c]):
-                port_gap += wi * (open_.at[e, c] / close.at[d, c] - 1)
+            if c in close.columns and not np.isnan(exec_px.at[e, c]) and not np.isnan(close.at[d, c]):
+                port_gap += wi * (exec_px.at[e, c] / close.at[d, c] - 1)
         nav *= 1 + port_gap
         if port_gap != 0:
-            w = {c: wi * (1 + (open_.at[e, c] / close.at[d, c] - 1)) / (1 + port_gap)
+            w = {c: wi * (1 + (exec_px.at[e, c] / close.at[d, c] - 1)) / (1 + port_gap)
                  for c, wi in w.items()
-                 if c in open_.columns and not np.isnan(open_.at[e, c]) and not np.isnan(close.at[d, c])}
+                 if c in exec_px.columns and not np.isnan(exec_px.at[e, c]) and not np.isnan(close.at[d, c])}
 
         # 2) 估计与求解
         hist = close.loc[:d, uni].iloc[-(a.warmup + 1):]
@@ -500,12 +549,12 @@ def main() -> int:
         ind_dev = worst[1] if chk_buckets is not None else 0.0
         slack_used = blocked_mass
 
-        # 4) 持仓期：open_e -> close(下一决策日)；同时记录等权对照（同宇宙、同调仓日、不计成本）
+        # 4) 持仓期：执行时点价 -> close(下一决策日)；同时记录等权对照（同宇宙、同调仓日、不计成本）
         d_next = nexts[k]
         hold = 0.0
         for c, wi in w.items():
             if c in close.columns:
-                r = close.at[d_next, c] / open_.at[e, c] - 1
+                r = close.at[d_next, c] / exec_px.at[e, c] - 1
                 if not np.isnan(r):
                     hold += wi * r
         nav *= 1 + hold
@@ -538,11 +587,28 @@ def main() -> int:
     pd.DataFrame(reject_rows).to_csv(out / "rejects.csv", index=False, lineterminator="\n")
     pd.DataFrame(skips, columns=skip_cols).to_csv(out / "skips.csv", index=False, lineterminator="\n")
 
+    # 收盘口径硬断言：拒单不得来自「纯 open_lock」行。已按 clause 过滤，出现即说明
+    # 过滤或 joined 口径被破坏（且这类拒单方向是低估收益，属不可默默接受的偏差）。
+    if a.exec_price == "close" and reject_rows:
+        leaked = [
+            r for r in reject_rows
+            if r["reason"] == "limit" and (r["code"], pd.Timestamp(r["date"])) in pure_open
+        ]
+        if leaked:
+            raise SystemExit(
+                f"FAIL: 收盘口径下出现 {len(leaked)} 笔拒单来自「纯 open_lock」行"
+                f"（如 {leaked[0]['code']} {leaked[0]['date']}）。"
+                "开盘即封不等于收盘无法成交，见 V2-扩围回测报告.md §11.5。"
+            )
+
     manifest = {
         "manifest_schema": 2,  # 2: crosswalk_sha256 -> crosswalk{...} 嵌套块（bbfe143 起）；读旧字段名会 KeyError，见 data/README §12.5
         "generated_at": pd.Timestamp.now(tz="Asia/Shanghai").isoformat(timespec="seconds"),
         "mode": "SKELETON — 目标函数与执行价口径待与 spec 对齐（见文件头 [SPEC-CHECK]）",
         "delta": a.delta, "step": a.step, "start": a.start, "warmup": a.warmup,
+        "exec_price": a.exec_price,
+        "exec_price_note": "open = 预注册主口径 t+1 开盘；close = §3.1 敏感性口径 t+1 收盘"
+                           "（只拦 up_lock/down_lock 限价，不计入证伪判据）。见 V2 报告 §11.5",
         "delta_semantics": "δ 为收益缩放参数（等价于 max μ'w − (λ/2)w'Σw 中 δ=2/λ）；"
                            "与 V1 的收缩 δ 同名不同义，禁止混用",
         "window_days": a.warmup, "annualization": 252,

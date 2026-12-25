@@ -58,3 +58,35 @@ def test_n_zero_is_noop():
     dates = pd.date_range("2020-01-01", periods=3)
     amt = _panel({"A": [1e8] * 3}, dates)
     assert be.top_by_amount(["A"], amt, dates[-1], 0, 3) == ["A"]
+
+
+def test_gate_message_is_pinned():
+    """门禁文案是契约：必须说清「数学不相容 + 只能改条款 + 裁决指向」，不得退化成含糊报错。
+
+    为什么钉文案：这段 SystemExit 是「不许为了让检验跑起来而偷偷放宽 cap」的唯一拦截点。
+    文案若被改软（只写「参数不合法」），后来者就会去改 CAP，而不是去改条款。
+    """
+    msg = be.top_amount_infeasible(50)
+    assert msg is not None, "50 × 2% 应当被判为不可行"
+    assert "数学上不相容" in msg
+    assert "50 × 2% = 100%" in msg
+    assert "§11.4" in msg, "必须指向 2026-12-25 的裁决记录"
+    assert "偷偷放宽 cap" in msg, "禁止绕过的原话不能丢"
+    assert "§2.1" in msg and "§4" in msg, "必须点名冲突的两条条款"
+    # 边界：未启用（0）与有自由度（100）都不该被拦
+    assert be.top_amount_infeasible(0) is None
+    assert be.top_amount_infeasible(100) is None
+
+
+def test_close_exec_price_drops_pure_open_lock():
+    """收盘成交口径必须排除「纯 open_lock」行：开盘即封 ≠ 收盘无法成交。
+
+    混用即口径拼盘：拿开盘价的判据去拦收盘价的单，方向是过度拒单（低估收益）。
+    用仓内真实的 data/limit_table.csv 验证，切分必须精确——不多拦、也不漏拦。
+    """
+    lim_open, pure = be.load_limit_set(ROOT, "open")
+    lim_close, pure2 = be.load_limit_set(ROOT, "close")
+    assert pure, "限值表里应当存在纯 open_lock 行"
+    assert pure == pure2, "两个口径下「纯 open_lock 集」必须一致"
+    assert not (lim_close & pure), "收盘口径下不得再拦纯 open_lock 行"
+    assert lim_open == lim_close | pure, "开盘口径 = 收盘口径 ∪ 纯 open_lock（不多不少）"
