@@ -332,8 +332,9 @@ def main() -> int:
             f"FAIL: --top-amount {a.top_amount} 与单股上限 {CAP:.0%} 数学上不相容。\n"
             f"  {a.top_amount} × {CAP:.0%} = {a.top_amount * CAP:.0%} ≤ 100%，可行域只剩「每只恰好 {CAP:.0%}」这个点，\n"
             "  最小方差会退化成等权；且全区间实测有 10/81 期可投股票掉到 48~49 只（停牌/覆盖率<80%），那几期直接无解。\n"
-            "  这是预注册 §2.1（成交额前 50）与 §4（单股 2%）之间的条款冲突，须改条款（重开版本 + changelog），\n"
-            "  不能靠在代码里偷偷放宽 cap 解决。详见 V2-扩围回测报告.md §11。")
+            "  这是预注册 §2.1（成交额前 50）与 §4（单股 2%）之间的条款冲突，只能改条款（重开版本 + changelog），\n"
+            "  不能靠在代码里偷偷放宽 cap 解决。2026-12-25 已裁决「不执行」（V2-扩围回测报告.md §11.4）；\n"
+            "  若要重启，须先走 v1.2 条款修订，不得就地改 CAP 或 N。")
     amount = None
     if a.top_amount:
         amount = load_amount_panel(repo, codes, calendar).reindex(columns=close.columns)
