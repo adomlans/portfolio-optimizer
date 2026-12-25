@@ -120,7 +120,11 @@ def load_v2():
     summ = pd.read_csv(V2_DIR / "summary.csv")
     attrib = pd.read_csv(V2_DIR / "attrib_2022.csv", parse_dates=["date", "end"])
     lowvol = pd.read_csv(V2_DIR / "lowvol_2022.csv", parse_dates=["date"])
-    return nav, summ, attrib, lowvol
+    # V2.1 前 20 期归因明细：由 scripts/attrib_window.py --rows 0:20 --out 冻结落盘，
+    # 缺它不影响其余四页，只把第五页显示为"未生成"
+    f20 = V2_DIR / "attrib_first20.csv"
+    attrib20 = pd.read_csv(f20, parse_dates=["date", "end"]) if f20.exists() else None
+    return nav, summ, attrib, lowvol, attrib20
 
 
 def render_v2():
@@ -131,7 +135,7 @@ def render_v2():
                  "--attrib <归因明细.csv> --lowvol <低波诊断.csv>")
         return
 
-    nav, summ, attrib, lowvol = load_v2()
+    nav, summ, attrib, lowvol, attrib20 = load_v2()
     row2022 = summ[summ["group"] == "full2022"].iloc[0]
     rowall = summ[summ["group"] == "full_all"].iloc[0]
 
@@ -148,7 +152,7 @@ def render_v2():
     st.warning("这三个数必须一起读：+4.12pp 主要是**低波风格租金**，且符号由窗口切在哪一年决定。"
                "本项目**不作 alpha 声明**；详见 `V2-扩围回测报告.md` §0 与 §7。")
 
-    t1, t2, t3, t4 = st.tabs(["五组基线", "2022+ 归因", "低波复核", "口径与复现"])
+    t1, t2, t3, t4, t5 = st.tabs(["五组基线", "2022+ 归因", "前 20 期归因", "低波复核", "口径与复现"])
 
     with t1:
         show = summ.copy()
@@ -216,6 +220,68 @@ def render_v2():
         st.caption("2023 年集中贡献、2024–2025 反向：逐期分布比年化均值更能说明这笔钱的稳定性。")
 
     with t3:
+        if attrib20 is None:
+            st.info("未找到 `outputs/v2/attrib_first20.csv`。生成命令："
+                    "`python scripts/attrib_window.py --run .tmp/v21/attr_full "
+                    "--rows 0:20 --out outputs/v2/attrib_first20.csv`")
+        else:
+            n20 = len(attrib20)
+            yrs20 = n20 * 21 / 252
+            m20 = attrib20[["alloc", "select", "inter", "cost", "gap", "reject_cash"]].mean() * 12 * 100
+            gross20 = m20["alloc"] + m20["select"] + m20["inter"]
+            fric20 = -m20["cost"] + m20["gap"] + m20["reject_cash"]
+            net20 = attrib20["net_excess_asym"].mean() * 12 * 100
+            nav20 = (1 + attrib20["r_p_net"]).prod()
+            eq20s = (1 + attrib20["r_e_sym"]).prod()
+            eq20a = (1 + attrib20["r_e_asym"]).prod()
+            geo20s = (nav20 / eq20s) ** (1 / yrs20) - 1
+            geo20a = (nav20 / eq20a) ** (1 / yrs20) - 1
+
+            st.subheader(f"前 20 期（2019-12~2022-01，{n20} 期 / {yrs20:.2f} 年）为什么跑输")
+            c = st.columns(4)
+            c[0].metric("策略年化", f"{nav20 ** (1 / yrs20) - 1:+.2%}", f"累计 {nav20 - 1:+.2%}")
+            c[1].metric("等权年化（对称）", f"{eq20s ** (1 / yrs20) - 1:+.2%}",
+                        f"累计 {eq20s - 1:+.2%}")
+            c[2].metric("前 20 期几何超额", f"{geo20s * 100:+.2f}pp", "比值法 · 不主张 alpha")
+            c[3].metric("行业配置 alloc", f"{m20['alloc']:+.2f}pp", "约束内配置仍为正")
+
+            rows20 = [
+                ("行业配置 alloc", f"{m20['alloc']:+.2f}"),
+                ("行业内低波 select", f"{m20['select']:+.2f}"),
+                ("超额暴露 × 个股表现 inter", f"{m20['inter']:+.2f}"),
+                ("算术毛超额（合计）", f"{gross20:+.2f}"),
+                ("交易成本", f"{-m20['cost']:+.2f}"),
+                ("隔夜跳空（策略侧）", f"{m20['gap']:+.2f}"),
+                ("拒单 / 现金 / 取整", f"{m20['reject_cash']:+.2f}"),
+                ("执行摩擦（合计）", f"{fric20:+.2f}"),
+                ("算术净超额", f"{net20:+.2f}"),
+                ("复利修正", f"{geo20a * 100 - net20:+.2f}"),
+                ("几何超额 · 旧不对称口径", f"{geo20a * 100:+.2f}"),
+                ("基准口径修正（把等权跳空还给基准）", f"{(geo20s - geo20a) * 100:+.2f}"),
+                ("几何超额 · v1.1 对称口径", f"{geo20s * 100:+.2f}"),
+            ]
+            st.dataframe(pd.DataFrame([{"层": k, "pp/年": v} for k, v in rows20]),
+                         use_container_width=True, hide_index=True)
+            st.caption(
+                "损失几乎全在行业内选股：**行业配置在这段仍 +2.12pp**，而约束内选股 −9.60pp。"
+                "同窗一个零优化的「行业桶内最低波 20% 等权」规则亏 7.78pp/年，策略以 0.859 斜率承接"
+                "（R²=0.805）——**主体是低波风格租金反向**，残余截距 −2.70pp/年尚未解释，"
+                "故不写「不是策略失效」，也不写 alpha。")
+
+            png = V2_DIR.parent / "attrib_first20.png"
+            if png.exists():
+                st.subheader("归因瀑布（与 2022+ 图同体例）")
+                st.image(str(png), use_container_width=True)
+                st.caption("分量按两位小数显示、逐项相加与精确值差 0.01 级，精确值见 "
+                           "`V2.1-前20期归因.md` §2；本图不构成 alpha 声明。")
+
+            st.subheader("逐期净超额（%）")
+            ch = attrib20.set_index("end")[["net_excess_sym"]].copy() * 100
+            st.bar_chart(ch, height=260)
+            st.caption("净超额为正 7/20 期、select 为负 12/20 期：高离散、无稳定符号，"
+                       "与 2022+ 的逐期分布正好相反。")
+
+    with t4:
         st.subheader("策略超额 vs「行业桶内低波 20% 等权」超额（58 期）")
         x = lowvol["lv_excess"].to_numpy() * 100
         y = lowvol["excess"].to_numpy() * 100
@@ -233,7 +299,7 @@ def render_v2():
         st.caption("45° 线上方 = 策略赢低波规则。点基本贴着斜率 1 的直线，残差在零附近偏下："
                    "这笔钱是风格敞口，不是截面预测能力。数据来自 scripts/diag_two_open_items.py。")
 
-    with t4:
+    with t5:
         st.subheader("口径三件套")
         st.markdown(
             "- **基准**：v1.1 起等权期收益 = `close(下一决策日)/close(决策日)`，与策略同样承担隔夜跳空；"

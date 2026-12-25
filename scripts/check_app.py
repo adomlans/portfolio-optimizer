@@ -49,5 +49,23 @@ else:
           f"全区间 {metrics.get('全区间年化超额')} "
           f"R² {metrics.get('低波敞口解释力')} tabs={tabs}")
 
+# V2 页第 5 个 tab（V2.1 前 20 期归因）：校验 tab 名单、关键指标与读取的冻结文件
+EXPECT_TABS = ["五组基线", "2022+ 归因", "前 20 期归因", "低波复核", "口径与复现"]
+geom20 = metrics.get("前 20 期几何超额")
+alloc20 = metrics.get("行业配置 alloc")
+if tabs != EXPECT_TABS:
+    fail += 1
+    print(f"[FAIL] V2 页 tabs: 期望 {EXPECT_TABS}，实得 {tabs}")
+elif geom20 != "-7.66pp":
+    fail += 1
+    print(f"[FAIL] V2 页第 5 tab 几何超额: 期望 -7.66pp，实得 {geom20}")
+elif alloc20 != "+2.12pp":
+    fail += 1
+    print(f"[FAIL] V2 页第 5 tab alloc: 期望 +2.12pp，实得 {alloc20}")
+else:
+    print(f"[ok] V2 页第 5 tab: 几何超额 {geom20} / 行业配置 {alloc20} / "
+          f"tabs={len(tabs)} / 冻结文件 outputs/v2/attrib_first20.csv")
+
+
 print("FAILED:", fail)
 sys.exit(1 if fail else 0)

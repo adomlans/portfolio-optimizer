@@ -13,11 +13,16 @@
       --lowvol  <低波诊断 csv> \
       --out     outputs/v2
 
+`--attrib-first20`（可选）：V2.1 前 20 期归因明细，由
+`scripts/attrib_window.py --run <归因底包> --rows 0:20 --out <csv>` 生成后再拷入 `outputs/v2/`，
+供 `app.py` V2 页第 5 个 tab 只读展示。
+
 输入约定：
 - `--runs-root/<group>/nav.csv`    五组之一，含 date,nav,nav_eq
 - `--runs-root/<group>/manifest.json` 取 periods / reject.rate / nav_start / nav_end
 - `--attrib` 58 期 Brinson 明细（date,end,...,alloc,select,inter,...）
 - `--lowvol` 58 期低波诊断（date,r_p,r_ew,r_lowvol,excess,lv_excess,vol_p,vol_ew,n_sel）
+- `--attrib-first20` 20 期 Brinson 明细（同上 20 列，另含 r_e_asym / r_e_sym 双基准列）
 """
 from __future__ import annotations
 
@@ -48,6 +53,8 @@ def main() -> int:
     ap.add_argument("--runs-root", type=Path, required=True)
     ap.add_argument("--attrib", type=Path, required=True)
     ap.add_argument("--lowvol", type=Path, required=True)
+    ap.add_argument("--attrib-first20", type=Path, default=None,
+                    help="V2.1 前 20 期归因明细（可选），拷入 outputs/v2/attrib_first20.csv")
     ap.add_argument("--out", type=Path, default=ROOT / "outputs" / "v2")
     args = ap.parse_args()
 
@@ -84,6 +91,11 @@ def main() -> int:
     for src, name in ((args.attrib, "attrib_2022.csv"), (args.lowvol, "lowvol_2022.csv")):
         df = pd.read_csv(src)
         df.to_csv(out / name, index=False, float_format="%.8g")
+
+    if args.attrib_first20:
+        df20 = pd.read_csv(args.attrib_first20)
+        df20.to_csv(out / "attrib_first20.csv", index=False, float_format="%.8g")
+        print(f"  另写入 attrib_first20({len(df20)})")
 
     print(f"写入 {out.relative_to(ROOT)}：nav_five({len(nav_all)}) / summary({len(summary_rows)})")
     for row in summary_rows:
