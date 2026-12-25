@@ -42,8 +42,8 @@ def build_onepager_te(te_rows, bench_equity, meta, png_path, pdf_path, dates=Non
     fig.text(0.045, 0.888,
              "与第一页同一套 QP 机器，换一条约束：从“控制净值波动”变成“控制相对基准的偏离”",
              fontsize=10.5, color=GRAY, va="top")
-    fig.text(0.955, 0.945, "曹志瑄", fontsize=11, color=NAVY, ha="right", va="top")
-    fig.text(0.955, 0.912, "江苏警官学院 · 网络空间安全与执法",
+    fig.text(0.955, 0.945, "adomlans", fontsize=11, color=NAVY, ha="right", va="top")
+    fig.text(0.955, 0.912, "github.com/adomlans/portfolio-optimizer",
              fontsize=8.5, color=GRAY, ha="right", va="top")
 
     best = max(te_rows, key=lambda r: r["ir"])

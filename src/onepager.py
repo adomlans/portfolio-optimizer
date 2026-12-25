@@ -38,8 +38,8 @@ def build_onepager(results, curves, meta, png_path, pdf_path, dates=None):
     fig.text(0.045, 0.888,
              "Markowitz 二次规划 · 真实 ETF 行情 · 250 日滚动窗口 / 21 日调仓 · 走前回测",
              fontsize=10.5, color=GRAY, va="top")
-    fig.text(0.955, 0.945, "曹志瑄", fontsize=11, color=NAVY, ha="right", va="top")
-    fig.text(0.955, 0.912, "江苏警官学院 · 网络空间安全与执法",
+    fig.text(0.955, 0.945, "adomlans", fontsize=11, color=NAVY, ha="right", va="top")
+    fig.text(0.955, 0.912, "github.com/adomlans/portfolio-optimizer",
              fontsize=8.5, color=GRAY, ha="right", va="top")
 
     # ---------- KPI 四宫格 ----------
