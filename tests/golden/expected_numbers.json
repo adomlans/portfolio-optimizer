@@ -1,0 +1,69 @@
+{
+  "_frozen_at": "2026-12-25",
+  "_note": "对外结论数字的冻结快照（golden output）。改 outputs 里的数字必须同时改这里并在 REVISION_LOG 登记，否则 test_golden_numbers 会红。",
+  "_source": "outputs/v2/summary.csv + outputs/run_manifest.json（v1.1.1 比值法口径）",
+  "bootstrap_minvar_vs_equal": {
+    "ci_hi": 0.8834813885,
+    "ci_lo": 0.1165837131,
+    "diff_mean": 0.4908082402,
+    "p_value": 0.01
+  },
+  "early20": {
+    "excess_pp_ratio": -7.6555352446,
+    "nav_eq_sym": 1.3457203597,
+    "nav_p": 1.17843673,
+    "periods": 20
+  },
+  "summary": {
+    "d02": {
+      "ann_eq": "-0.009551",
+      "ann_p": "0.010256",
+      "bench_convention": "close_to_close_symmetric",
+      "excess_pp": "2.0",
+      "nav_end": "1.05055318",
+      "nav_eq_end": "0.95467463",
+      "periods": "58",
+      "reject_rate": "0.015564"
+    },
+    "d05": {
+      "ann_eq": "-0.009551",
+      "ann_p": "-0.009882",
+      "bench_convention": "close_to_close_symmetric",
+      "excess_pp": "-0.03",
+      "nav_end": "0.95313494",
+      "nav_eq_end": "0.95467463",
+      "periods": "58",
+      "reject_rate": "0.016544"
+    },
+    "full2022": {
+      "ann_eq": "-0.009551",
+      "ann_p": "0.031654",
+      "bench_convention": "close_to_close_symmetric",
+      "excess_pp": "4.16",
+      "nav_end": "1.16255563",
+      "nav_eq_end": "0.95467463",
+      "periods": "58",
+      "reject_rate": "0.008676"
+    },
+    "full_all": {
+      "ann_eq": "0.039298",
+      "ann_p": "0.049496",
+      "bench_convention": "close_to_close_symmetric",
+      "excess_pp": "0.98",
+      "nav_end": "1.36891184",
+      "nav_eq_end": "1.28472508",
+      "periods": "78",
+      "reject_rate": "0.010164"
+    },
+    "full_ex13": {
+      "ann_eq": "0.041038",
+      "ann_p": "0.05426",
+      "bench_convention": "close_to_close_symmetric",
+      "excess_pp": "1.27",
+      "nav_end": "1.40981198",
+      "nav_eq_end": "1.29877146",
+      "periods": "78",
+      "reject_rate": "0.009979"
+    }
+  }
+}

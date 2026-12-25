@@ -47,7 +47,7 @@
 **在仓库里（`git clone` 即可看/可审）**
 
 - 代码：`src/`（模型·估计·回测·自举·压力·PIT 数据层）、`scripts/`（体检·探针·归因·构建）、`app.py`、`main.py`
-- 测试：`tests/`，**128 项**，`python -X utf8 -m pytest -q`
+- 测试：`tests/`，**132 项**，`python -X utf8 -m pytest -q`
 - 结果：`outputs/` 29 个（前沿图、净值、一页纸 PDF、归因瀑布图、`run_manifest.json`、`outputs/v2/` 五张冻结小表）
 - 数据层：`data/` 70 个（549 只行业归属、97 个月基准权重、27 次成分调整的公告原件、限值表、宏观序列）
 - 文档：`README.md` / `00-先读我.md` / `PAPER.md` / `V2-扩围回测报告.md` / `V2.1-前20期归因.md` / `REVISION_LOG.md` / `DATA.md`
@@ -67,7 +67,7 @@
 
 ```text
 pip install -r requirements.txt
-python -X utf8 -m pytest -q                 # 期望：128 passed
+python -X utf8 -m pytest -q                 # 期望：132 passed
 python -X utf8 scripts/check_app.py         # 期望：FAILED: 0（V2 页五 tab 全部签过）
 python -X utf8 main.py --source real        # 重跑 V1 主回测（需 data/real_prices.csv，已在仓）
 streamlit run app.py                        # 交互演示（V1 页 + V2 页五 tab）
@@ -116,7 +116,9 @@ python -X utf8 scripts/attrib_window.py --help   # 归因脚本用法
 | 最小方差 / 风险厌恶 / 目标收益（V1 主回测、V2 扩围） | **OSQP 1.0.5** | 纯 QP，`src/model.py` 显式指定 |
 | 指数增强（TE 预算）那条线 | **CLARABEL 0.11.1** | TE 约束是二次约束 → 问题变 QCQP，OSQP 只能解 QP，实测抛 `SolverError: Problem could not be reduced to a QP` |
 
-所以 `requirements.txt` 同时 pin 了 `osqp==1.0.5` 与 `clarabel==0.11.1`；`src/model.py` 每次求解都把实际后端记进 `last_solver_name()`，非 OSQP 时发警告。**"逐位可复现"的适用范围是同环境 + 同后端 + 同线程配置**；跨平台（ubuntu CI vs 本机 Windows）只保证 1e-6 量级接近。
+所以 `requirements.txt` 同时 pin 了 `osqp==1.0.5` 与 `clarabel==0.11.1`；`src/model.py` 每次求解都把实际后端记进 `last_solver_name()`。**告警只在"本应是 QP 却落到非 OSQP"时发**（`last_solve_fell_back()`）；TE 路径按 `prob.is_qp()` 判定为预期锥路由，走 `last_solve_expected_conic()`、**不发警告**——否则每跑一次 TE 都刷一条 warning，真回退反而被淹没。**"逐位可复现"的适用范围是同环境 + 同后端 + 同线程配置**；跨平台（ubuntu CI vs 本机 Windows）只保证 1e-6 量级接近。
+
+对外结论数字另有机械守卫：`tests/golden/expected_numbers.json` 冻结了五组超额、净值、配对自举结论与前 20 期几何超额，`tests/test_golden_numbers.py` 逐字段比对（容差 1e-9，且进 CI）。改数必须同时改快照并在 `REVISION_LOG.md` 登记。
 
 ---
 

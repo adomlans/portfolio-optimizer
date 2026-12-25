@@ -111,14 +111,29 @@ def test_min_variance_weights_bitwise_reproducible():
     assert pytest.approx(float(np.sum(w1)), abs=1e-10) == 1.0
 
 
-def test_solver_trace_warns_on_non_osqp():
-    """留痕契约：登记到非 OSQP 后端时必须发警告，且 fell_back 置真。"""
+def test_solver_trace_warns_on_unexpected_fallback():
+    """真降级（本应是 QP 却落到非 OSQP）必须发警告。"""
     import model as model_mod
 
-    with pytest.warns(UserWarning, match="非 OSQP"):
-        model_mod._record_solver("CLARABEL")
+    with pytest.warns(UserWarning, match="意外回退"):
+        model_mod._record_solver("CLARABEL", expects_qp=True)
     assert model_mod.last_solve_fell_back() is True
     assert model_mod.last_solver_name() == "CLARABEL"
+
+
+def test_solver_trace_silent_for_expected_conic():
+    """预期锥路由（QCQP 本来就该用锥求解器）不发警告，免得把真回退淹掉。"""
+    import warnings as _w
+
+    import model as model_mod
+
+    with _w.catch_warnings(record=True) as rec:
+        _w.simplefilter("always")
+        model_mod._record_solver("CLARABEL", expects_qp=False)
+    assert [r for r in rec if issubclass(r.category, UserWarning)] == []
+    assert model_mod.last_solver_name() == "CLARABEL"
+    assert model_mod.last_solve_fell_back() is False
+    assert model_mod.last_solve_expected_conic() is True
 
 
 def test_te_path_actually_runs_on_clarabel():
@@ -128,8 +143,11 @@ def test_te_path_actually_runs_on_clarabel():
     OSQP 只能解 QP，实测抛 `SolverError: Problem could not be reduced to a QP`，
     于是必然落到锥求解器。这条不是"降级 bug"，是结构性路由：
     因此**指数增强那条线的数字绑定 clarabel 版本**，其余绑定 osqp 版本。
+    它同时是一条噪声契约：这条路径**不该**发警告（否则每次跑 TE 都刷一条）。
     哪天这个断言失败（比如换了求解器封装），必须停下来重新审口径，不能默默放过。
     """
+    import warnings as _w
+
     import model as model_mod
     from model import solve_te_max_return
 
@@ -140,11 +158,15 @@ def test_te_path_actually_runs_on_clarabel():
     mu = rng.normal(4e-4, 2e-4, n)
     bench = np.ones(n) / n
 
-    with pytest.warns(UserWarning, match="非 OSQP"):
+    with _w.catch_warnings(record=True) as rec:
+        _w.simplefilter("always")
         w = solve_te_max_return(mu, sigma, bench, te_budget=0.05)
 
+    assert [r for r in rec if issubclass(r.category, UserWarning)] == [], \
+        "TE 路径属预期锥路由，不该发警告"
     assert model_mod.last_solver_name() == "CLARABEL"
-    assert model_mod.last_solve_fell_back() is True
+    assert model_mod.last_solve_fell_back() is False
+    assert model_mod.last_solve_expected_conic() is True
     assert pytest.approx(float(w.sum()), abs=1e-9) == 1.0
     assert (w >= -1e-12).all()
 

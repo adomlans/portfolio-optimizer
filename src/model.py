@@ -26,7 +26,7 @@ EPS = 1e-8
 
 # 最近一次 _solve 实际使用的后端（供调用方留痕 / 测试断言）。
 # 只加可观测性，不改变求解顺序：仍是 OSQP → OSQP(旧参数名) → 默认。
-_LAST_SOLVER = {"name": None, "fell_back": False}
+_LAST_SOLVER = {"name": None, "fell_back": False, "expected_conic": False}
 
 
 def last_solver_name():
@@ -35,27 +35,36 @@ def last_solver_name():
 
 
 def last_solve_fell_back():
-    """最近一次 _solve 是否走到了"回退默认求解器"那一档。"""
+    """最近一次 _solve 是否是"本应是 QP 却落到了非 OSQP 后端"（真降级）。"""
     return _LAST_SOLVER["fell_back"]
 
 
-def _record_solver(used):
-    """登记本次实际后端；只要不是 OSQP 就必须留声。
+def last_solve_expected_conic():
+    """最近一次 _solve 是否走的是"结构上就该用锥求解器"的分支（不是降级）。"""
+    return _LAST_SOLVER["expected_conic"]
 
-    两种"非 OSQP"的成因要说清，别把结构性路由当成故障：
-    - 含**二次约束**（TE 预算 `quad_form(w−w_bench, Σ) ≤ te²`）时问题变成 QCQP，
-      OSQP 只能解 QP，实测会抛
-      `SolverError: Problem could not be reduced to a QP ...`，
-      于是必然走 CLARABEL 这类锥求解器 —— 这是**设计如此**，不是降级。
-    - 真降级（OSQP 适用但迭代失败）时同样落到这里。
-    两者对复现的含义相同：该条结果绑定 `used` 的版本，不是 osqp 的版本。
+
+def _record_solver(used, expects_qp=True):
+    """登记本次实际后端，并区分两件完全不同的事：
+
+    1. **预期路由**（`expects_qp=False`）：问题含二次约束（TE 预算
+       `quad_form(w−w_bench, Σ) ≤ te²`）→ QCQP，OSQP 结构上不适用
+       （实测抛 `SolverError: Problem could not be reduced to a QP ...`），
+       必然走 CLARABEL 这类锥求解器。**这是设计如此，不发警告**——
+       否则每跑一次 TE 都刷一条 warning，真正意外的回退会被淹没。
+    2. **意外回退**（`expects_qp=True` 却拿到非 OSQP）：这才是要喊出来的，
+       发 `UserWarning`，`fell_back` 置真。
+
+    两种情况下结果都绑定 `used` 的版本（不是 osqp 的版本），
+    所以对外声明的是"这条结论绑定哪个 pin"，见 REVIEWER.md §7.2。
     """
     _LAST_SOLVER["name"] = used
-    _LAST_SOLVER["fell_back"] = used is not None and used != "OSQP"
+    _LAST_SOLVER["expected_conic"] = (not expects_qp) and used is not None and used != "OSQP"
+    _LAST_SOLVER["fell_back"] = expects_qp and used is not None and used != "OSQP"
     if _LAST_SOLVER["fell_back"]:
         warnings.warn(
-            f"本次求解后端 = {used}（非 OSQP）；该结果绑定 {used} 版本，"
-            "跨环境逐位复现以 requirements.txt 里对应 pin 为准。",
+            f"本应是 QP 的求解落到了 {used}（非 OSQP）——这是意外回退；"
+            f"该结果绑定 {used} 版本，跨环境逐位复现不再成立。",
             UserWarning, stacklevel=3,
         )
     return used
@@ -172,6 +181,9 @@ def _solve(prob, w, w_max=1.0, sectors=None, sector_caps=None):
         {**osqp_opts, "polish": True},      # 兼容旧版本
         {},
     )
+    # 结构判定：纯 QP 才"应该"由 OSQP 解；含二次约束（TE 预算）的 QCQP
+    # 本来就该走锥求解器，这一档不算降级，不刷警告。
+    expects_qp = bool(prob.is_qp())
     val = None
     used = None
     for kwargs in attempts:
@@ -189,7 +201,7 @@ def _solve(prob, w, w_max=1.0, sectors=None, sector_caps=None):
     if val is None:
         _LAST_SOLVER["name"], _LAST_SOLVER["fell_back"] = None, False
         raise RuntimeError(f"求解未成功: {prob.status}")
-    _record_solver(used)
+    _record_solver(used, expects_qp=expects_qp)
     weights = np.clip(val, 0, None)
     s = weights.sum()
     if s <= 0:

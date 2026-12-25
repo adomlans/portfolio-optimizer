@@ -93,10 +93,10 @@ python scripts/backtest_ext.py --repo . --out .tmp/v11/full2022 --periods 58 \
 文档中的测试数随版本漂移，完整链条（文档证据与日志证据并列，不只留漂亮链条）：
 
 - 文档证据：51/39 → 60 → 90（由 `.tmp/readme_fix.py`、`patch_7cc1706.py` 锚点证实）。
-- 日志实证：80 → 81 → 90 → 101 → 103 → 105（`b5ed4f9`：10 failed, 105 passed）→ 115 → 117 → 119（`c023591` 补 `tests/test_manifest_schema.py` 2 例）→ 125（`test_reproducibility.py` 6 例）→ 128（求解器留痕与 TE 后端断言 2 例）。
+- 日志实证：80 → 81 → 90 → 101 → 103 → 105（`b5ed4f9`：10 failed, 105 passed）→ 115 → 117 → 119（`c023591` 补 `tests/test_manifest_schema.py` 2 例）→ 125（`test_reproducibility.py` 6 例）→ 128（求解器留痕与 TE 后端断言 2 例）→ 132（回退告警区分净 +1、golden 数值快照 3 例）。
 - 两处不完美环节如实保留：`b5ed4f9` 日志未全绿但 README 已写 115 passed（首个全绿 115 = `965b31c`）；
   `a5156b8` 为 90 passed + 6 errors。
-- 当前基线：**128 passed**（117 为 `4340d22` 基线；119 加 manifest 字段契约 2 例；125 加 `test_reproducibility.py` 6 例；128 再加求解器留痕/TE 后端 2 例）。
+- 当前基线：**132 passed**（117 为 `4340d22` 基线；119 加 manifest 字段契约 2 例；125 加 `test_reproducibility.py` 6 例；128 再加求解器留痕/TE 后端 2 例；132 再加"预期锥路由不告警"1 例与 `tests/test_golden_numbers.py` 3 例）。
 
 ---
 
@@ -106,9 +106,10 @@ python scripts/backtest_ext.py --repo . --out .tmp/v11/full2022 --periods 58 \
 
 | 校验 | 在哪跑 | 依赖 | 说明 |
 |---|---|---|---|
-| `pytest -q`（128 项） | **CI** + 本地 | 无网络、无行情缓存 | 缺缓存的用例自己 skip（`test_manifest_schema.py` 的运行契约） |
+| `pytest -q`（132 项） | **CI** + 本地 | 无网络、无行情缓存 | 缺缓存的用例自己 skip（`test_manifest_schema.py` 的运行契约） |
 | `scripts/check_app.py` | **CI** + 本地 | 仅仓内 `outputs/` | V1 双数据源 5 策略 + V2 五 tab 断言 |
 | `scripts/check_docs_numbers.py` | **CI** + 本地 | 文档 + `outputs/v2/summary.csv` / `attrib_first20.csv` / `run_manifest.json` | 白名单式：只锁五组超额、前 20 期几何超额、夏普差 + 区间 + p |
+| `tests/test_golden_numbers.py` + `tests/golden/expected_numbers.json` | **CI** + 本地 | 仅仓内小产物（`outputs/`） | golden 快照：产物自己漂了先红（文档校验是"文档 vs 产物"，这层是"产物 vs 历史值"）；改数必须同时改快照并登记 `REVISION_LOG.md` |
 | `scripts/verify_prices.py` | **仅本地** | `data/prices/`（2.1 GB，不入仓） | 1,098/1,098 sha256 对账；CI 里没有缓存，塞进去必红 |
 
 本地一把跑全：`pwsh -File scripts\repro.ps1 check-all`（测试 + 页面 + 文档数字）；

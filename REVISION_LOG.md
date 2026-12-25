@@ -195,3 +195,28 @@
 `tests/test_reproducibility.py` 里的逐位断言只在**同环境 + 同后端 + 同线程配置**下成立。
 ubuntu CI 与本机 Windows 之间只保证 1e-6 量级接近：浮点求和顺序与 OSQP 迭代路径都会随平台微变。
 将来若加 Windows 矩阵，那条断言要改容差或按平台 skip，不能当成"代码被改坏"。
+
+## 8. 告警降噪 + golden 数值快照 + PAPER 求解器小节（2026-12-25 第四批，**不改任何对外数字**）
+
+### 8.1 起因：§7 的留痕本身制造了噪声
+
+§7 的 `_record_solver` 只判断"是不是 OSQP"，于是 **TE 路径每次求解都发一条 `UserWarning`**
+（它本来就是 CLARABEL）。后果不是"多打几行日志"，而是把真问题淹掉：
+意外回退和结构性路由长得一样；若将来给 pytest 配 `filterwarnings = error`，TE 测试会直接红。
+这是外部复核（第四轮）指出的坑，实测成立：加留痕后全量测试报 6 条 warning，全部来自 TE 测试。
+
+### 8.2 改动
+
+| 项 | 内容 | 对数字的影响 |
+|---|---|---|
+| 告警降噪 | `_solve` 里先 `prob.is_qp()` 判结构，`_record_solver(used, expects_qp=...)`：QP 落到非 OSQP = **意外回退**（`fell_back`，发警告）；QCQP 走锥求解器 = **预期路由**（新增 `last_solve_expected_conic()`，**不发警告**） | 无 |
+| 测试 | 拆成两条契约：`test_solver_trace_warns_on_unexpected_fallback` / `test_solver_trace_silent_for_expected_conic`；`test_te_path_actually_runs_on_clarabel` 改为断言"零警告 + CLARABEL + expected_conic"；测试数 128 → **129**，warning 6 → **0** | 无 |
+| golden 快照 | 新增 `tests/golden/expected_numbers.json` + `tests/test_golden_numbers.py`（3 例）：冻结五组净值/年化/超额/拒单率、配对自举结论、前 20 期几何超额，容差 1e-9，进 CI；负向验证过（把 4.16 改 4.17 立刻 FAIL） | 校验用，不改数 |
+| PAPER | §4.1.1"数值实现与求解器绑定"半页小节：QP 组 = OSQP 1.0.5（eps 1e-8 + polishing）；TE 线 = CLARABEL 0.11.1；对外结论对照见 `REVIEWER.md` §7.2；**白名单不扩到版本号** | 无 |
+| 文档 | `DATA.md` 测试链补 132、CI 边界表加 golden 一行；`README`/`00-先读我`/`REVIEWER`/`V2 报告`/`PAPER` 计数同步 132 | 无 |
+
+### 8.3 golden 与文档数字校验的分工（别当成重复）
+
+- `check_docs_numbers.py`：防"文档写错/文档落后于产物"——比对**文档 vs 产物**；
+- `test_golden_numbers.py`：防"产物自己变了"——比对**当前产物 vs 历史冻结值**。
+一个工程化 PR 顺手改默认参数重算 `summary.csv`，文档校验会跟着一起漂（两边一致），只有 golden 层能拦住。
