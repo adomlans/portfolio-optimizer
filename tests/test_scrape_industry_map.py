@@ -63,7 +63,8 @@ def test_full_run_writes_rows_and_state(sandbox):
     state = json.loads((tmp / "state.json").read_text(encoding="utf-8"))
     assert set(state["completed"]) == set(BOARDS)
     assert state["akshare_version"]
-    boards = list(csv.DictReader(open(tmp / "boards.csv", encoding="utf-8")))
+    with open(tmp / "boards.csv", encoding="utf-8") as f:
+        boards = list(csv.DictReader(f))
     assert [b["board_name"] for b in boards] == BOARDS
     assert boards[0]["api"] == sim.API_BOARDS
 
@@ -122,7 +123,8 @@ def test_restart_clears_raw_and_state(sandbox):
     rows, _, _ = sim.build_map(CROSSWALK, restart=True)
     assert sorted(calls) == sorted(BOARDS), "restart 必须重抓全部板块"
     assert len(rows) == 4
-    raw = list(csv.DictReader(open(tmp / "raw.csv", encoding="utf-8")))
+    with open(tmp / "raw.csv", encoding="utf-8") as f:
+        raw = list(csv.DictReader(f))
     assert len(raw) == 4, "restart 后明细不应有重复行"
 
 

@@ -136,6 +136,14 @@ def test_solver_trace_silent_for_expected_conic():
     assert model_mod.last_solve_expected_conic() is True
 
 
+def test_solver_trace_requires_explicit_expects_qp():
+    """`expects_qp` 不能有默认值：不传就报错，避免未来新增锥路由路径时误发假警告。"""
+    import model as model_mod
+
+    with pytest.raises(TypeError, match="expects_qp"):
+        model_mod._record_solver("CLARABEL")
+
+
 def test_te_path_actually_runs_on_clarabel():
     """实测事实（2026-12-25 发现并固化）：TE 预算路径的后端是 CLARABEL，不是 OSQP。
 

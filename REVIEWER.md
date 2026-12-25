@@ -47,7 +47,7 @@
 **在仓库里（`git clone` 即可看/可审）**
 
 - 代码：`src/`（模型·估计·回测·自举·压力·PIT 数据层）、`scripts/`（体检·探针·归因·构建）、`app.py`、`main.py`
-- 测试：`tests/`，**132 项**，`python -X utf8 -m pytest -q`
+- 测试：`tests/`，**133 项**，`python -X utf8 -m pytest -q`
 - 结果：`outputs/` 29 个（前沿图、净值、一页纸 PDF、归因瀑布图、`run_manifest.json`、`outputs/v2/` 五张冻结小表）
 - 数据层：`data/` 70 个（549 只行业归属、97 个月基准权重、27 次成分调整的公告原件、限值表、宏观序列）
 - 文档：`README.md` / `00-先读我.md` / `PAPER.md` / `V2-扩围回测报告.md` / `V2.1-前20期归因.md` / `REVISION_LOG.md` / `DATA.md`
@@ -67,7 +67,7 @@
 
 ```text
 pip install -r requirements.txt
-python -X utf8 -m pytest -q                 # 期望：132 passed
+python -X utf8 -m pytest -q                 # 期望：133 passed
 python -X utf8 scripts/check_app.py         # 期望：FAILED: 0（V2 页五 tab 全部签过）
 python -X utf8 main.py --source real        # 重跑 V1 主回测（需 data/real_prices.csv，已在仓）
 streamlit run app.py                        # 交互演示（V1 页 + V2 页五 tab）

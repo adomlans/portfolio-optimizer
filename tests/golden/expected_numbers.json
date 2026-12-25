@@ -1,5 +1,17 @@
 {
   "_frozen_at": "2026-12-25",
+  "_meta": {
+    "frozen_at": "2026-12-25",
+    "generate_note": "从上述产物逐字段抄录（容差 1e-9）；改数必须同时改本文件并在 REVISION_LOG.md 登记，见 §8.5",
+    "guard_test": "tests/test_golden_numbers.py",
+    "numbers_provenance": "tag v1.1.1 (commit 7e6649d) 的主回测与 V2 产物；此后仅口径文档修订，未重跑覆盖",
+    "schema_version": 1,
+    "source_files": [
+      "outputs/v2/summary.csv",
+      "outputs/run_manifest.json (bootstrap_pairs: 最小方差 − 等权)",
+      "outputs/v2/attrib_first20.csv"
+    ]
+  },
   "_note": "对外结论数字的冻结快照（golden output）。改 outputs 里的数字必须同时改这里并在 REVISION_LOG 登记，否则 test_golden_numbers 会红。",
   "_source": "outputs/v2/summary.csv + outputs/run_manifest.json（v1.1.1 比值法口径）",
   "bootstrap_minvar_vs_equal": {

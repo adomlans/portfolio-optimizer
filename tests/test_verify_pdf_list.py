@@ -38,7 +38,8 @@ PERIODS = [
     ("2026-12-14_3006324.pdf", "2026-12-14", 30),
 ]
 
-CSV_ROWS = {r["effective_date"]: r for r in csv.DictReader(EV.open(encoding="utf-8"))}
+with EV.open(encoding="utf-8") as _f:  # 显式关闭：否则 ResourceWarning 会污染“零警告”基线
+    CSV_ROWS = {r["effective_date"]: r for r in csv.DictReader(_f)}
 
 
 @pytest.mark.parametrize("fname,date,n", PERIODS)

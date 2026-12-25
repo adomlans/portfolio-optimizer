@@ -239,3 +239,21 @@ ubuntu CI 与本机 Windows 之间只保证 1e-6 量级接近：浮点求和顺�
 
 复核证据：`GET https://api.github.com/repos/adomlans/portfolio-optimizer/branches/main` → `protected: true`。
 
+### 8.5 三个"现在补便宜、以后补贵"的口子（2026-12-25，**不改任何对外数字**）
+
+外部复核（第四轮）提的两条 + 本轮顺带发现的一处测试资源泄漏：
+
+| 口子 | 处理 | 为什么现在补 |
+|---|---|---|
+| `_record_solver` 的 `expects_qp` 默认 `True` | 默认值删掉，改成 `None` 并**直接 `TypeError`**；`tests/test_reproducibility.py:139` 加 1 例钉住 | 未来新增一条"预期锥路由"路径、忘记传参，就会冒出一条假警告——正是本轮刚修掉的东西。忘了传就报错，比默默猜安全 |
+| `pytest` 不把意外回退当失败 | 新增 `pytest.ini`，**只把这一条自己的告警升成 error**（`error:本应是 QP 的求解落到了`） | 让"零警告"从口头承诺变成硬约束；但**没**用全局 `error::UserWarning`——cvxpy 自己会发 `Solution may be inaccurate`，第三方 UserWarning 随版本/平台变，全局升级会把别人的环境差异误报成"代码坏了" |
+| golden 快照缺审计线索 | `tests/golden/expected_numbers.json` 加 `_meta`：`schema_version` / `frozen_at` / `numbers_provenance`（tag v1.1.1、commit `7e6649d`）/ `source_files` / `guard_test` | 未来有意改策略时，"改数必须同时改快照"要能追到"这份快照对应哪个版本" |
+| 三处测试未关闭文件（ResourceWarning） | `tests/test_verify_pdf_list.py` / `tests/test_scrape_industry_map.py` 三处改 `with open(...)` | 上了 `pytest.ini` 之后这些 ResourceWarning 从"静默"变成"可见"，会在 warnings summary 里冒充噪声；修掉才能维持 `0 warning` 的基线可信 |
+
+验证：`pytest -q` → **133 passed、0 warning**；把 `_record_solver("CLARABEL", expects_qp=True)` 放进临时用例跑，
+在 `pytest.ini` 生效下**必须 FAIL**（已实测 `1 failed`），说明过滤器真的有牙齿、不是装饰。
+
+一处**未采纳**的外部建议：把 `filterwarnings` 写成全局 `error::UserWarning`。理由同上——
+我们要钉的是自己的契约，不是第三方库的日志礼貌；用消息级局部升级拿到了同样的效果，风险小一个量级。
+
+

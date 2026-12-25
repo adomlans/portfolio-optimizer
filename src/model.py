@@ -44,7 +44,7 @@ def last_solve_expected_conic():
     return _LAST_SOLVER["expected_conic"]
 
 
-def _record_solver(used, expects_qp=True):
+def _record_solver(used, expects_qp=None):
     """登记本次实际后端，并区分两件完全不同的事：
 
     1. **预期路由**（`expects_qp=False`）：问题含二次约束（TE 预算
@@ -55,9 +55,15 @@ def _record_solver(used, expects_qp=True):
     2. **意外回退**（`expects_qp=True` 却拿到非 OSQP）：这才是要喊出来的，
        发 `UserWarning`，`fell_back` 置真。
 
+    `expects_qp` **没有默认值**：纯 QP 路径与锥路由路径的告警语义相反，
+    给个默认 True 会让"未来新增一条锥路由路径、忘记传参"变成一条假警告，
+    而假警告恰是这一轮修掉的东西。忘了传就报错，比默默猜更安全。
+
     两种情况下结果都绑定 `used` 的版本（不是 osqp 的版本），
     所以对外声明的是"这条结论绑定哪个 pin"，见 REVIEWER.md §7.2。
     """
+    if expects_qp is None:
+        raise TypeError("_record_solver 必须显式传 expects_qp=True/False（纯 QP 路径 vs 预期锥路由）")
     _LAST_SOLVER["name"] = used
     _LAST_SOLVER["expected_conic"] = (not expects_qp) and used is not None and used != "OSQP"
     _LAST_SOLVER["fell_back"] = expects_qp and used is not None and used != "OSQP"
@@ -183,6 +189,8 @@ def _solve(prob, w, w_max=1.0, sectors=None, sector_caps=None):
     )
     # 结构判定：纯 QP 才"应该"由 OSQP 解；含二次约束（TE 预算）的 QCQP
     # 本来就该走锥求解器，这一档不算降级，不刷警告。
+    # cvxpy 的边界口径：二次目标 + 线性约束 = QP（is_qp() 为 True）；
+    # 目标或约束里出现任何二次式（如 TE 的 quad_form ≤ te²）= 非 QP。
     expects_qp = bool(prob.is_qp())
     val = None
     used = None
