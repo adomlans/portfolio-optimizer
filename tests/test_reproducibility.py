@@ -94,7 +94,13 @@ def test_solver_backend_is_osqp():
 
 
 def test_min_variance_weights_bitwise_reproducible():
-    """同一份协方差跑两次，权重逐位相同（求解器确定性）。"""
+    """同一份协方差跑两次，权重逐位相同（求解器确定性）。
+
+    边界（重要，别误判成回归）：本断言只在**同环境、同后端、同线程配置**下成立。
+    ubuntu CI 与 Windows 本机之间只保证 1e-6 量级接近，不保证逐位 ——
+    浮点求和顺序与 OSQP 迭代路径都会随平台微变。将来若加 Windows 矩阵，
+    这条要改成容差对比或按平台 skip，而不是当成"代码被改坏了"。
+    """
     rng = np.random.default_rng(1)
     n = 8
     A = rng.normal(size=(n, n))
@@ -103,3 +109,56 @@ def test_min_variance_weights_bitwise_reproducible():
     w2 = solve_min_variance(sigma, w_max=0.4)
     assert np.array_equal(w1, w2)
     assert pytest.approx(float(np.sum(w1)), abs=1e-10) == 1.0
+
+
+def test_solver_trace_warns_on_non_osqp():
+    """留痕契约：登记到非 OSQP 后端时必须发警告，且 fell_back 置真。"""
+    import model as model_mod
+
+    with pytest.warns(UserWarning, match="非 OSQP"):
+        model_mod._record_solver("CLARABEL")
+    assert model_mod.last_solve_fell_back() is True
+    assert model_mod.last_solver_name() == "CLARABEL"
+
+
+def test_te_path_actually_runs_on_clarabel():
+    """实测事实（2026-12-25 发现并固化）：TE 预算路径的后端是 CLARABEL，不是 OSQP。
+
+    TE 约束 `quad_form(w − w_bench, Σ) ≤ te²` 是二次约束 → 问题变 QCQP，
+    OSQP 只能解 QP，实测抛 `SolverError: Problem could not be reduced to a QP`，
+    于是必然落到锥求解器。这条不是"降级 bug"，是结构性路由：
+    因此**指数增强那条线的数字绑定 clarabel 版本**，其余绑定 osqp 版本。
+    哪天这个断言失败（比如换了求解器封装），必须停下来重新审口径，不能默默放过。
+    """
+    import model as model_mod
+    from model import solve_te_max_return
+
+    rng = np.random.default_rng(11)
+    n = 40
+    A = rng.normal(size=(n, n))
+    sigma = (A @ A.T + n * np.eye(n)) * 1e-6
+    mu = rng.normal(4e-4, 2e-4, n)
+    bench = np.ones(n) / n
+
+    with pytest.warns(UserWarning, match="非 OSQP"):
+        w = solve_te_max_return(mu, sigma, bench, te_budget=0.05)
+
+    assert model_mod.last_solver_name() == "CLARABEL"
+    assert model_mod.last_solve_fell_back() is True
+    assert pytest.approx(float(w.sum()), abs=1e-9) == 1.0
+    assert (w >= -1e-12).all()
+
+
+def test_normal_solve_reports_osqp_and_no_fallback():
+    """正常路径：留痕里必须是 OSQP 且未回退（防止上面的 warning 变成常亮噪声）。"""
+    import model as model_mod
+
+    rng = np.random.default_rng(3)
+    n = 5
+    A = rng.normal(size=(n, n))
+    sigma = (A @ A.T + n * np.eye(n)) * 1e-4
+    w = cp.Variable(n)
+    prob = cp.Problem(cp.Minimize(cp.quad_form(w, sigma)), [w >= 0, cp.sum(w) == 1])
+    model_mod._solve(prob, w)
+    assert model_mod.last_solver_name() == "OSQP"
+    assert model_mod.last_solve_fell_back() is False

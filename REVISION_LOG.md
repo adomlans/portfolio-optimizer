@@ -161,3 +161,37 @@
 
 - 已知环境噪声：本机 pytest 输出首部有 `Windows fatal exception: code 0xc0000139`（pyarrow DLL 解析失败、pandas 捕获后回退），**不影响结果**，125 passed 照常。
 - 未做（等导师改进地图裁决）：文档数字校验脚本、golden output 对比、akshare 可选路径文档化、git 历史作者名声明、分支保护规则。
+
+---
+
+## 7. 后端留痕 + 文档数字校验（2026-12-25 第三批，**不改任何对外数字**）
+
+### 7.1 实测事实：TE 那条线的后端不是 OSQP，是 CLARABEL
+
+`src/model.py:_solve` 一直是"OSQP 优先、失败回退默认"。本轮加留痕后跑全量测试，暴露出一个此前没人看见的事实：
+
+- 6 个既有测试（`test_te_runs_and_reports_zero_fallbacks`、`test_allow_fallback_must_be_explicit`、
+  `test_te_sweep_shapes`、`test_te_solver_never_exceeds_budget[0.01/0.03/0.06]`）
+  在求解时**实际用的是 CLARABEL**，不是 OSQP。
+- 原因不是"OSQP 失败"，是**结构不适用**：TE 约束 `quad_form(w − w_bench, Σ) ≤ te²` 是二次约束，
+  问题变 QCQP，OSQP 只能解 QP，实测抛 `SolverError: Problem could not be reduced to a QP,
+  and no conic solvers exist among candidate solvers`。
+- 因此：**最小方差 / 风险厌恶 / 目标收益（纯 QP）绑定 osqp 1.0.5；指数增强（TE 预算）绑定 clarabel 0.11.1。**
+  `requirements.txt` 现在两个都 pin（此前 cvxpy 只要求 `clarabel>=0.5.0`，会漂）。
+
+### 7.2 改动
+
+| 项 | 内容 | 对数字的影响 |
+|---|---|---|
+| 后端留痕 | `src/model.py` 新增 `last_solver_name()` / `last_solve_fell_back()` / `_record_solver()`；非 OSQP 时发 `UserWarning`（本次实际后端写进警告文本） | 无 |
+| 依赖 | `requirements.txt` 新增 `clarabel==0.11.1`（与 osqp 分开注明绑定哪条线） | 无（本机已是该版本） |
+| 测试 | `tests/test_reproducibility.py` 加 2 例：留痕契约（非 OSQP 必警告）、TE 路径实际后端必须是 CLARABEL；测试数 125 → **128** | 无 |
+| 文档数字校验 | 新增 `scripts/check_docs_numbers.py`：白名单 10 条，只锁五组超额、前 20 期几何超额（由 `attrib_first20.csv` 复算 −7.66）、夏普差 + 区间 + p；源值 ≠ 文档即退出码 1 | 校验用，不改数 |
+| CI | `ci.yml` 加文档数字校验一步（只读文档与仓内小产物，不碰 2.1 GB 缓存）；`verify_prices.py` 明确**不进 CI**，只在 `repro.ps1 check-data` 本地跑（边界写进 `DATA.md` 附录） | 无 |
+| 统一入口 | `repro.ps1` 新增 `check-docs`，`check-all` 改为 测试 + 页面 + 文档数字 三步 | 无 |
+
+### 7.3 为什么"逐位可复现"要限定范围
+
+`tests/test_reproducibility.py` 里的逐位断言只在**同环境 + 同后端 + 同线程配置**下成立。
+ubuntu CI 与本机 Windows 之间只保证 1e-6 量级接近：浮点求和顺序与 OSQP 迭代路径都会随平台微变。
+将来若加 Windows 矩阵，那条断言要改容差或按平台 skip，不能当成"代码被改坏"。

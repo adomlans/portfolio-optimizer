@@ -10,7 +10,7 @@
 
 **四个关键数字**（分层标注）：
 - 夏普差 +0.49（95% 区间 [+0.12, +0.88]，p=0.01）——V1 八 ETF 主回测，唯一统计显著结论
-- 125 个 pytest 用例，全部通过
+- 128 个 pytest 用例，全部通过
 - 549 只个股、raw 与 hfq 各 1,002,994 行行情（V2 数据层，原始文件本地 `data/prices/` 不入仓）
 - 20,868 个限价日（v4 探针门，549 码全表；策略范围 8,861）
 
@@ -35,7 +35,7 @@
 **快速开始**：
 ```text
 pip install -r requirements.txt
-python -m pytest tests -q        # 125 个用例
+python -m pytest tests -q        # 128 个用例
 streamlit run app.py             # 交互演示
 pwsh -File scripts\repro.ps1 check-all   # 统一入口：测试 + 页面自检（等价于 CI）
 ```
@@ -113,7 +113,7 @@ min   wᵀΣw + γ·‖w − w_prev‖₁
 | `src/shrinkage.py` | 协方差向对角目标收缩，δ 用验证集选 | 条件数/病态 1.4、2.6 |
 | `src/tuning.py` | 换手惩罚 γ 用验证集选（走前回测口径） | 模型选择 |
 | `src/validate.py` | 约束断言：权重合法、约束集可行性、TE 不超预算 | 约束 2.7 |
-| `tests/` | 125 个 pytest 用例（约束/成本记账/清洗/调参/自举/无前视/压力口径/宏观数据层） | — |
+| `tests/` | 128 个 pytest 用例（约束/成本记账/清洗/调参/自举/无前视/压力口径/宏观数据层） | — |
 | `src/bootstrap.py` | 块状自举：夏普/回撤置信区间与配对显著性检验 | 概率统计 |
 | `src/backtest.py` | 走前滚动回测 + 交易成本 + 换手统计 | 期望方差 3.2 |
 | `src/visualize.py` | 前沿图、权重图、净值曲线、TE 预算图 | — |
@@ -134,7 +134,7 @@ python main.py --source real                        # γ 与 δ 全自动选
 python main.py --source real --fee 0.002            # 改费率
 python main.py --source real --gamma 0.005          # 手动指定 γ（默认 auto）
 streamlit run app.py                                # 交互演示（localhost:8501）
-python -m pytest tests -q                           # 跑测试（125 个用例）
+python -m pytest tests -q                           # 跑测试（128 个用例）
 python scripts/check_app.py                         # 页面回归（10 组策略×数据源 + V2 页）
 python scripts/stress_test.py                       # 压力测试（指数口径；首次加 --refresh 拉行情）
 ```
@@ -204,11 +204,11 @@ CI（`.github/workflows/ci.yml`）跑的就是 `pytest -q` + `check_app.py`，�
 `main.py` 里再断言它必须是 0。
 
 测试覆盖（规范核验环境 `python -X utf8 -m pytest tests -q -p no:cacheprovider`，
-125 passed；命令**指明带 pytest 的解释器**——裸 `python` 在本机 PATH 首位指向无 pytest 的解释器，
+128 passed；命令**指明带 pytest 的解释器**——裸 `python` 在本机 PATH 首位指向无 pytest 的解释器，
 同一条命令在不同会话会给出不同结果。输出首部本机两次复跑均出现
 `Windows fatal exception: code 0xc0000139`：机理是 pyarrow 19.0.0（2025-11-04 就在，
 早于 pymupdf 安装）DLL 解析失败、pandas 捕获后回退；**与本次 pymupdf 安装无关**（pymupdf 不引 pyarrow），
-**不影响结果**（125 passed）。噪声开始掩盖真实失败、或卡住核验者时，再议项目级 venv）：
+**不影响结果**（128 passed）。噪声开始掩盖真实失败、或卡住核验者时，再议项目级 venv）：
 
 - 约束断言本身：合法/非法权重、行业上限、基准与上限冲突；
 - 求解器产物：最小方差、风险厌恶、TE 预算下解出的权重都真的满足约束与 TE；
@@ -630,7 +630,7 @@ TE 预算扫描结果（走前回测，含 5bp 成本）：
 - [x] 阶段 17：定位收尾——"风险配置工具"写为项目定位（README 顶部、PAPER §8.3、评审提示词），个股池扩围列为下一阶段
 - [x] 阶段 18：个股池数据层脚手架——事件表模板与校验/重建/链路自检（src/data_pit.py + scripts/build_pit_universe.py）、行业归属与月报权重抓取骨架、data/README.md 口径文档（+20 个测试，共 80 个）
 - [x] 阶段 19：个股池扩围回测——549 码点时候选，单股 2% / 行业 ±5pp / 纯多，T+1 开盘 + 涨跌停拒单，买 10bp 卖 20bp；五组基线（全区间 78 期 +0.98pp、2022+ 58 期 +4.16pp、前 20 期 −7.66pp）+ 三个诊断（μ Spearman +0.004、低波 R²=0.851、隔夜跳空年化 −0.63pp / −0.70pp，差 +0.08pp、t=+0.24）+ 四条边界，报告见 `V2-扩围回测报告.md`
-- [x] 阶段 20：v1.1 口径修订与作品集收口——等权基准对称化（+3.41 → +4.16pp，`REVISION_LOG.md` §2/§5-D 定版并记 +3.42 为舍入产物）、`verify_prices.py` 行情对账（1,098/1,098 IDENTICAL）、`app.py` 双页（V2 页读 `outputs/v2/`）、公开仓清理与 fresh clone 取回路径，125 passed
+- [x] 阶段 20：v1.1 口径修订与作品集收口——等权基准对称化（+3.41 → +4.16pp，`REVISION_LOG.md` §2/§5-D 定版并记 +3.42 为舍入产物）、`verify_prices.py` 行情对账（1,098/1,098 IDENTICAL）、`app.py` 双页（V2 页读 `outputs/v2/`）、公开仓清理与 fresh clone 取回路径，119 passed
 - [x] 阶段 21：V2.1 前 20 期归因——20 期跑输 7.66pp 结案：行业配置 +2.12pp、行业内选股 −9.60pp、摩擦 −2.02pp、复利 +1.21pp、基准修正 +2.51pp（恒等闭合到 −7.6555）；低波代理同窗 −7.78pp/年、斜率 0.859、R²=0.805，证明与 2022+ 同源反向；报告 `V2.1-前20期归因.md`，图 `outputs/attrib_first20.png`
 - [ ] 可选扩展：个股权重偏离上限、分层风险平价对照、把窗口长度也做滚动验证；V2 遗留一项——`normalize_capped` 行业盲使 CAP 消融不可用（仅 TODO）
 

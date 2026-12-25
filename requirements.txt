@@ -6,6 +6,9 @@ cvxpy==1.7.3
 # cvxpy 的后端 QP 求解器：src/model.py 显式指定 cp.OSQP（eps 1e-8 + polishing），
 # 不 pin 会随 pip 漂到新版，权重在 1e-6 量级上可能对不上 → 逐位复现的前提
 osqp==1.0.5
+# 锥求解器：指数增强（TE 预算）那条线含二次约束、问题不是 QP，OSQP 不适用，
+# 实测后端就是 clarabel（cvxpy 只要求 clarabel>=0.5.0，不 pin 会漂）
+clarabel==0.11.1
 matplotlib==3.10.0
 streamlit==1.45.1
 pytest==8.3.4
