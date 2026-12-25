@@ -102,8 +102,9 @@ min   wᵀΣw + γ·‖w − w_prev‖₁
 | `src/visualize.py` | 前沿图、权重图、净值曲线、TE 预算图 | — |
 | `src/onepager.py` | 一页纸演示材料（A4 横向 PNG/PDF） | — |
 | `src/onepager_te.py` | 一页纸·指数增强版 | — |
-| `app.py` | Streamlit 交互演示（拖参数即出净值/权重/指标） | — |
-| `scripts/check_app.py` | 用 Streamlit AppTest 跑通 5 策略 × 2 数据源 | — |
+| `app.py` | Streamlit 交互演示：V1 页拖参数即出净值/权重/指标；V2 页读 `outputs/v2/` 冻结产物 | — |
+| `scripts/check_app.py` | 用 Streamlit AppTest 跑通 5 策略 × 2 数据源 + V2 页 | — |
+| `scripts/build_v2_demo_data.py` | 从 `.tmp/v11/` + 归因明细生成 `outputs/v2/` 四张演示小表 | — |
 | `scripts/stress_test.py` | 压力测试 driver：取末期权重 → 指数口径 → 五窗口回撤/修复/归因 | — |
 | `main.py` | 主流程：数据 → 估计 → 前沿 → 回测 → 出图 | — |
 | `PAPER.md` | 论文初稿：死因归因 + 证伪链 + 统计纪律（数字全部可溯源到 outputs/*.json） | — |
@@ -117,7 +118,7 @@ python main.py --source real --fee 0.002            # 改费率
 python main.py --source real --gamma 0.005          # 手动指定 γ（默认 auto）
 streamlit run app.py                                # 交互演示（localhost:8501）
 python -m pytest tests -q                           # 跑测试（119 个用例）
-python scripts/check_app.py                         # 页面回归（10 组策略×数据源）
+python scripts/check_app.py                         # 页面回归（10 组策略×数据源 + V2 页）
 python scripts/stress_test.py                       # 压力测试（指数口径；首次加 --refresh 拉行情）
 ```
 
@@ -136,11 +137,27 @@ python scripts/stress_test.py                       # 压力测试（指数口�
 页面固定显示六项指标（年化、波动、夏普、回撤、超额/IR、换手·成本）、净值双线、最新权重条形图，
 并在展开区用自然语言解释"这组参数说明了什么"。
 
-已用 `scripts/check_app.py` 跑过 5 策略 × 2 数据源共 10 组，全部无异常，且数值与命令行版逐位一致
+已用 `scripts/check_app.py` 跑过 5 策略 × 2 数据源共 10 组，外加 V2 页 1 组，共 11 组全部无异常，且数值与命令行版逐位一致
 （真实数据最小方差 7.19% / 0.77 / −12.17%，加惩罚 7.41% / 0.79）。
 
 **面试演示顺序（3 分钟）**：最小方差 → 加换手惩罚（看换手从 4.0% 掉到 2.7%、收益反而略升）→
 最大夏普（看权重跳到极端）→ 指数增强（把 TE 从 1% 拖到 8%，超额线性放大而 IR 不动）。
+
+### 第二页：V2 个股池扩围（读冻结产物）
+
+侧栏「页面」切到 **V2 · 个股池扩围（冻结产物）**，读的是 `outputs/v2/` 里四张冻结小表，
+页面不重跑回测——个股池要 2.1 GB 行情缓存、单组 13 秒，投屏场合离线更稳，也不给面试官留"现场调参"的口子。
+
+| 分页 | 内容 |
+|---|---|
+| 五组基线 | 78/58 期五组年化·等权·超额·拒单率、五组净值曲线、超额柱图、等权 v1.0→v1.1 对照 |
+| 2022+ 归因 | Brinson 三分解（行业 +0.17 / 低波 +1.72 / 交互 +1.47 = 毛 3.36）→ 摩擦 −1.18 → 算术净 2.19 → 复利 +1.22 → v1.0 3.41 → 口径修正 +0.71 → **v1.1 4.12pp**，逐期净超额柱 |
+| 低波复核 | 策略超额 vs「行业桶内低波 20% 等权」超额散点、斜率 1.013、R² 0.851、残差 −1.97pp/年 |
+| 口径与复现 | 对称基准 / 2% 下单约束 / 自建行业权重的三条口径，五组回测命令 |
+
+页面顶部的三数（+4.12pp / +1.02pp / 前 20 期 −7.66pp）必须一起读，页内已用警示条写明"不作 alpha 声明"。
+`outputs/v2/` 由 `scripts/build_v2_demo_data.py` 从 `.tmp/v11/` 与归因明细离线生成，年化以 1.0 为基
+（manifest 的 `nav_start` 是第一期结束后净值，直接拿它做分母会把 +3.17% 算成 +3.80%）。
 
 界面截图：`outputs/app_preview.png`（最小方差）、`outputs/app_preview_te.png`（指数增强）。
 配色由 `.streamlit/config.toml` 固定为浅色，投屏和截图不会跟着系统主题变黑。

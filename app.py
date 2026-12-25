@@ -28,6 +28,7 @@ from synth_data import generate_prices  # noqa: E402
 from backtest import walk_forward, performance  # noqa: E402
 
 DATA_CSV = ROOT / "data" / "sample_prices.csv"
+V2_DIR = ROOT / "outputs" / "v2"
 RF = 0.0
 
 STRATEGIES = {
@@ -112,8 +113,160 @@ def run_backtest(source, strategy, window, rebalance, fee, gamma, te_budget,
     }
 
 
+@st.cache_data
+def load_v2():
+    """读冻结的 V2 演示数据（outputs/v2/，由 scripts/build_v2_demo_data.py 生成）。"""
+    nav = pd.read_csv(V2_DIR / "nav_five.csv", parse_dates=["date"])
+    summ = pd.read_csv(V2_DIR / "summary.csv")
+    attrib = pd.read_csv(V2_DIR / "attrib_2022.csv", parse_dates=["date", "end"])
+    lowvol = pd.read_csv(V2_DIR / "lowvol_2022.csv", parse_dates=["date"])
+    return nav, summ, attrib, lowvol
+
+
+def render_v2():
+    """V2 页：只展示冻结产物，不重跑回测（个股池需要 2.1 GB 行情缓存，见 DATA.md）。"""
+    if not (V2_DIR / "summary.csv").exists():
+        st.error("缺 outputs/v2/。先在仓库根跑："
+                 "python scripts/build_v2_demo_data.py --runs-root .tmp/v11 "
+                 "--attrib <归因明细.csv> --lowvol <低波诊断.csv>")
+        return
+
+    nav, summ, attrib, lowvol = load_v2()
+    row2022 = summ[summ["group"] == "full2022"].iloc[0]
+    rowall = summ[summ["group"] == "full_all"].iloc[0]
+
+    st.title("V2 · 沪深 300 个股池扩围回测")
+    st.caption("549 码点时候选 · 单股 2% / 行业 ±5pp / 纯多 · T+1 开盘 + 涨跌停拒单 · "
+               "v1.1 对称基准 · 本页读冻结产物，不重跑")
+
+    c = st.columns(4)
+    c[0].metric("2022+ 年化超额", f"{row2022['excess_pp']:+.2f}pp", "58 期 · 对称口径")
+    c[1].metric("全区间年化超额", f"{rowall['excess_pp']:+.2f}pp", "78 期")
+    c[2].metric("前 20 期（2019-12~2022-01）", "−7.66pp", "跑输 · 累计 −12.4%")
+    c[3].metric("低波敞口解释力", "82%", "R²=0.851 · 残差 −1.97pp/年")
+
+    st.warning("这三个数必须一起读：+4.12pp 主要是**低波风格租金**，且符号由窗口切在哪一年决定。"
+               "本项目**不作 alpha 声明**；详见 `V2-扩围回测报告.md` §0 与 §7。")
+
+    t1, t2, t3, t4 = st.tabs(["五组基线", "2022+ 归因", "低波复核", "口径与复现"])
+
+    with t1:
+        show = summ.copy()
+        show["策略年化"] = show["ann_p"].map(lambda v: f"{v:+.2%}")
+        show["等权年化"] = show["ann_eq"].map(lambda v: f"{v:+.2%}")
+        show["超额(pp)"] = show["excess_pp"].map(lambda v: f"{v:+.2f}")
+        show["拒单率"] = show["reject_rate"].map(lambda v: f"{v:.2%}")
+        show["期数"] = show["periods"]
+        st.dataframe(show[["group", "期数", "策略年化", "等权年化", "超额(pp)", "拒单率"]],
+                     use_container_width=True, hide_index=True)
+        st.caption("δ=0 / 0.2 / 0.5 三组年化 3.17% → 1.03% → −0.99%：μ 若真有信息，放大它应当更好；"
+                   "实测收益递减、波动递增（12.5% → 16.8% → 18.6%）→ δ 只是稀释风险项。")
+
+        left, right = st.columns([1.6, 1])
+        with left:
+            st.subheader("净值曲线（策略 vs 对称口径等权）")
+            p = nav.pivot_table(index="date", columns="group", values="nav")
+            st.line_chart(p, height=330)
+            st.caption("柱内为策略净值；等权对照见下表与「2022+ 归因」页。")
+        with right:
+            st.subheader("超额（pp/年）")
+            st.bar_chart(summ.set_index("group")["excess_pp"], height=330)
+            st.caption("全区间 +1.02pp 是两段相反结果的加权残差，不是稳定优势。")
+
+        st.subheader("等权基准：旧口径 → 对称口径")
+        st.markdown(
+            "| 运行 | 等权 v1.0 | 等权 v1.1 | 差 |\n|---|---|---|---|\n"
+            "| full_all（78 期） | +5.23% | **+3.93%** | −1.23pp（该段跳空） |\n"
+            "| full2022（58 期） | −0.24% | **−0.96%** | −0.71pp |\n\n"
+            "旧口径让基准白拿一段隔夜跳空（A 股长期为负），系统性高估约 0.7pp/年。")
+
+    with t2:
+        n = len(attrib)
+        mean12 = attrib[["alloc", "select", "inter", "cost", "gap", "reject_cash"]].mean() * 12 * 100
+        gross = mean12["alloc"] + mean12["select"] + mean12["inter"]
+        friction = -mean12["cost"] + mean12["gap"] + mean12["reject_cash"]
+
+        st.subheader(f"Brinson 三分解（{n} 期，2022-01~2026-12）")
+        rows = [
+            ("行业配置 alloc", f"{mean12['alloc']:+.2f}"),
+            ("行业内低波 select", f"{mean12['select']:+.2f}"),
+            ("超额暴露 × 个股表现 inter", f"{mean12['inter']:+.2f}"),
+            ("算术毛超额（合计）", f"{gross:+.2f}"),
+            ("交易成本", f"{-mean12['cost']:+.2f}"),
+            ("隔夜跳空（策略侧）", f"{mean12['gap']:+.2f}"),
+            ("拒单 / 现金 / 取整", f"{mean12['reject_cash']:+.2f}"),
+            ("执行摩擦（合计）", f"{friction:+.2f}"),
+            ("算术净超额", "+2.19"),
+            ("复利修正（低波组合波动小，非 alpha）", "+1.22"),
+            ("几何超额 · v1.0 不对称口径", "+3.41"),
+            ("基准口径修正（把等权跳空还给基准）", "+0.71"),
+            ("几何超额 · v1.1 对称口径", "+4.12"),
+        ]
+        st.dataframe(pd.DataFrame([{"层": k, "pp/年": v} for k, v in rows]),
+                     use_container_width=True, hide_index=True)
+        st.caption(
+            "**显示规则**：分量按两位小数显示，逐项相加得 3.40；精确值为 3.4083"
+            "（毛 3.3630 − 摩擦 1.1767 = 净 2.1863，+ 复利 1.2220）。末四行按 "
+            "`REVISION_LOG.md` §2 的精确值列示，不采用两位小数相加——否则会重新产出 +3.42 那种舍入产物。")
+
+        st.subheader("逐期净超额（%）")
+        chart_df = attrib.set_index("date")[["net_excess"]].copy()
+        chart_df["net_excess"] = chart_df["net_excess"] * 100
+        st.bar_chart(chart_df, height=260)
+        st.caption("2023 年集中贡献、2024–2025 反向：逐期分布比年化均值更能说明这笔钱的稳定性。")
+
+    with t3:
+        st.subheader("策略超额 vs「行业桶内低波 20% 等权」超额（58 期）")
+        x = lowvol["lv_excess"].to_numpy() * 100
+        y = lowvol["excess"].to_numpy() * 100
+        slope, intercept = np.polyfit(x, y, 1)
+        pred = slope * x + intercept
+        r2 = 1 - ((y - pred) ** 2).sum() / ((y - y.mean()) ** 2).sum()
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("斜率", f"{slope:.3f}", "≈1 → 等比例复制")
+        c2.metric("R²", f"{r2:.3f}", "解释力")
+        c3.metric("低波组合年化超额", f"{x.mean() * 12:+.2f}pp", "策略同期 +3.36pp")
+        c4.metric("残差", f"{(y.mean() - slope * x.mean() - intercept) * 12:+.2f}pp/年", "负 = 无增量")
+
+        sc = pd.DataFrame({"低波20%超额(pp/期)": x, "策略超额(pp/期)": y})
+        st.scatter_chart(sc, x="低波20%超额(pp/期)", y="策略超额(pp/期)", height=330)
+        st.caption("45° 线上方 = 策略赢低波规则。点基本贴着斜率 1 的直线，残差在零附近偏下："
+                   "这笔钱是风格敞口，不是截面预测能力。数据来自 scripts/diag_two_open_items.py。")
+
+    with t4:
+        st.subheader("口径三件套")
+        st.markdown(
+            "- **基准**：v1.1 起等权期收益 = `close(下一决策日)/close(决策日)`，与策略同样承担隔夜跳空；"
+            "manifest 记 `bench_convention: close_to_close_symmetric`。\n"
+            "- **单股 2% 是下单约束**：持有期漂移 + 拒卖可短暂到 2.02%~2.13%，属被拒单机制的必然产物，"
+            "校验点在成交后。\n"
+            "- **行业基准是自建口径**：2022+ 官方月报不全，权重 = 自建流通市值法经 35 个官方月标定去偏"
+            "（MAE 1.73pp、残留 std 0.63pp），官方补齐后须复核。")
+        st.subheader("复现")
+        st.code(
+            "python scripts/verify_prices.py          # 先确认行情缓存\n"
+            "python scripts/backtest_ext.py --repo . --out .tmp/v11/full2022 \\\n"
+            "  --start 2022-01-04 --max-assets 300 \\\n"
+            "  --industry-map data/industry_map.csv --bench-csv data/bench_weights_full.csv\n"
+            "python scripts/build_v2_demo_data.py --runs-root .tmp/v11 \\\n"
+            "  --attrib <归因明细.csv> --lowvol <低波诊断.csv> --out outputs/v2",
+            language="text")
+        st.caption("五组命令、两位小数与精确值的对照、旧口径去哪查：V2-扩围回测报告.md §9–§10；"
+                   "bench_convention 的分流规则：data/README.md §12.4。")
+
+
 def main():
     st.set_page_config(page_title="约束均值-方差组合优化器", layout="wide")
+
+    with st.sidebar:
+        st.header("页面")
+        page = st.radio("", ["V1 · 8-ETF 主回测", "V2 · 个股池扩围（冻结产物）"], index=0,
+                        label_visibility="collapsed")
+
+    if page.startswith("V2"):
+        render_v2()
+        return
+
     st.title("约束均值-方差组合优化器")
     st.caption("Markowitz + 凸优化 · 走前滚动回测 · 真实 ETF 行情 · 面试可当场拖参数")
 
@@ -185,7 +338,7 @@ def main():
         with st.expander("平均持仓（跨全部调仓日）"):
             aw = pd.DataFrame({"平均权重": res["avg_weights"]}, index=res["labels"])
             st.dataframe(aw.sort_values("平均权重", ascending=False),
-                         width="stretch")
+                         use_container_width=True)
 
     with st.expander("这组参数说明了什么？"):
         st.markdown(

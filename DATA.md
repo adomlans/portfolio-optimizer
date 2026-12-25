@@ -83,6 +83,10 @@ python scripts/backtest_ext.py --repo . --out .tmp/v11/full2022 --periods 58 \
 | `scripts/fetch_macro.py` | `data/macro_raw.csv` + `data/macro_raw_meta.json` |
 | `scripts/build_industry_map_from_csindex.py` | `data/industry_map_csindex.csv`（536 只，中证移动端接口）→ `data/industry_map.csv`（549，含人工补录） |
 
+演示产物例外：`scripts/build_v2_demo_data.py` 不产 `data/*`，只把 `.tmp/v11/` 五组运行与归因明细折成
+`outputs/v2/` 四张小表（nav_five / summary / attrib_2022 / lowvol_2022），供 `app.py` 的 V2 页离线渲染；
+口径一改就要重跑它，否则页面与文档会脱节。
+
 ## 测试数演进链
 
 文档中的测试数随版本漂移，完整链条（文档证据与日志证据并列，不只留漂亮链条）：

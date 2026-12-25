@@ -1,0 +1,6 @@
+group,periods,nav_start,nav_end,nav_eq_end,ann_p,ann_eq,excess_pp,reject_rate,bench_convention
+full_all,78,0.99639682,1.36891184,1.28472508,0.049496,0.039298,1.02,0.010164,close_to_close_symmetric
+full_ex13,78,0.99672627,1.40981198,1.29877146,0.05426,0.041038,1.32,0.009979,close_to_close_symmetric
+full2022,58,0.97092506,1.16255563,0.95467463,0.031654,-0.009551,4.12,0.008676,close_to_close_symmetric
+d02,58,0.96567698,1.05055318,0.95467463,0.010256,-0.009551,1.98,0.015564,close_to_close_symmetric
+d05,58,0.95700727,0.95313494,0.95467463,-0.009882,-0.009551,-0.03,0.016544,close_to_close_symmetric
