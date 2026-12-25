@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """verify_pdf_list 的抽取档测试（不联网；数据用仓内已存档的 8 期 PDF 附件）。
 
 对照组模式：
@@ -21,8 +20,9 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import verify_pdf_list as v  # noqa: E402
 import csv  # noqa: E402
+
+import verify_pdf_list as v  # noqa: E402
 
 ANN = ROOT / "data" / "announcements"
 EV = ROOT / "data" / "index_changes.csv"
@@ -60,7 +60,7 @@ def test_other_index_sections_excluded():
 
 def test_ambiguous_columns_refused():
     """等距排列 = 双栏之间没有显著空白：必须退出 2，不许猜左右。"""
-    points = [("00000%d" % i, 100.0 + i) for i in range(6)]
+    points = [(f"00000{i}", 100.0 + i) for i in range(6)]
     with pytest.raises(SystemExit) as exc:
         v.split_two_columns(points)
     assert exc.value.code == 2
@@ -69,12 +69,12 @@ def test_ambiguous_columns_refused():
 def test_expect_mismatch_exit_2():
     pdf = str(ANN / "2026-12-14_3006324.pdf")
     proc = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "scripts" / "verify_pdf_list.py"),
-                           pdf, "--expect", "29"], capture_output=True, text=True, encoding="utf-8")
+                           pdf, "--expect", "29"], capture_output=True, text=True, encoding="utf-8", check=False)
     assert proc.returncode == 2
     assert "数量不符" in (proc.stderr or "")
 
 
 def test_missing_pdf_exit_1():
     proc = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "scripts" / "verify_pdf_list.py"),
-                           str(ANN / "no-such-file.pdf")], capture_output=True, text=True, encoding="utf-8")
+                           str(ANN / "no-such-file.pdf")], capture_output=True, text=True, encoding="utf-8", check=False)
     assert proc.returncode == 1

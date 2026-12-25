@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 一页纸演示材料（A4 横向，可打印 / 可投屏）
 ==========================================
@@ -7,10 +6,11 @@
 输出 outputs/onepager.png 与 outputs/onepager.pdf。
 """
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyBboxPatch
 from matplotlib import rcParams
+from matplotlib.patches import FancyBboxPatch
 
 rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
 rcParams["axes.unicode_minus"] = False

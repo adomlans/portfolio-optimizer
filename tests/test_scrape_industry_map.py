@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """scrape_industry_map 的水位线续抓 / 节流 / 金丝雀合理性区间测试（不联网）。
 
 全部通过 monkeypatch 替换取数函数与落盘路径，不碰真实 data/ 目录。
@@ -14,7 +13,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import scrape_industry_map as sim  # noqa: E402
-
 
 BOARDS = ["银行", "证券", "房地产开发"]
 CROSSWALK = {"银行": "金融地产", "证券": "金融地产", "房地产开发": "金融地产"}
@@ -152,7 +150,7 @@ def test_empty_map_never_written(sandbox):
 def test_unmapped_boards_block_write_then_resume_works(sandbox):
     """破坏链组件②（unmapped 半段）：crosswalk 不映射任何板块 → 零抓取、未映射；
     修好后续跑不得出 0 行。组件①（restart 清水位）与③（0 行拒写）在另两个测试。"""
-    tmp, calls = sandbox
+    _tmp, calls = sandbox
     rows, unmapped, dups = sim.build_map({})
     assert rows == [] and set(unmapped) == set(BOARDS) and not dups
     assert calls == [], "未映射板块不应发起抓取"

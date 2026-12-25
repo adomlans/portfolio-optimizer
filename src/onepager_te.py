@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 第二页：指数增强（跟踪误差预算版）
 ==================================
@@ -8,13 +7,14 @@
 版式：顶部 KPI 四宫格 → 中部左右两张图 → 底部三条结论 → 页脚。
 输出 outputs/onepager_te.png 与 .pdf。
 """
-import numpy as np
 import matplotlib
+import numpy as np
+
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
-from matplotlib.patches import FancyBboxPatch
+import matplotlib.pyplot as plt
 from matplotlib import rcParams
+from matplotlib.patches import FancyBboxPatch
 
 rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
 rcParams["axes.unicode_minus"] = False

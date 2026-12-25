@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """文档数字校验（白名单式，只锁"对外结论数字"）。
 
 为什么不是全仓正则扫：文档里还有归因分项、历史口径（4.12 / 3.42）、参数（0.02 / 25%）
@@ -23,6 +22,22 @@ V2.1 低波回归的 0.859/0.805）——它们的源只存在于运行内存或
 仓内没有可复算的产物。要么先补一次落盘（且必须与文档逐位一致才敢用），要么就不锁；
 **只在文档里"找字符串"不算校验**，本脚本拒绝做那种事。
 
+**不锁清单（人工核对，主动取舍，不是漏项）**：`PAPER.md` §5.1 主回测表的
+年化波动 / 夏普 / 最大回撤 / 平均换手 / 年化成本 五列，以及 `V2.1-前20期归因.md` 的
+低波代理斜率 0.859 / R² 0.805 —— 全属"运行期数字、仓内无已落盘源"，**靠人工核对**。
+补一次落盘能给它们上线，但代价是动回测脚本 + 多一份真值源（golden / summary / 新产物三源打架时更难判谁对），
+目前判断不值；等这份表要进论文摘要时再回头评估。
+
+**精度分界**：1 / 2 / 4 位格式化能力都有，但**文档层当前只有 2 位与 4 位锚点**——
+1 位数字（§5.1 的 `4.0%` / `0.77`）因上面那条缺源而未锁，所以 1 位精度由格式化单测
+（`tests/test_docs_numbers_fmt.py`：`fmt(4.0, 1) == "+4.0"`、`tol_of(1) == 0.05`）兜，
+**文档层不做 1 位负向验证**。R1 落地那天，补一条 `7.2% → 7.3%` 必须 FAIL。
+
+**两个独立维度，别只想到一个**：加锚点要先确认两件事——
+(1) **精度**（文档写几位）；(2) **符号**（文档这一列带不带正号）。
+本仓的坑在符号上：净值与拒单率列写作 `0.9964 → 1.3689` / `1.02%`（无正号），
+年化与超额列写作 `+4.95%` / `+0.98pp`（有正号），混了就整条锚点找不到。
+
 退出码：全过 0；任一不符 1（CI 直接拦）。
 用法：python -X utf8 scripts/check_docs_numbers.py [--verbose]
 """
@@ -30,7 +45,7 @@ import argparse
 import csv
 import json
 import sys
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -95,7 +110,14 @@ def fmt(v, nd=2, signed=True):
 
     舍入用十进制 ROUND_HALF_UP（"四舍五入"），不是 Python 内置 round 的银行家舍入：
     文档是人写的，`4.1585 → 4.16` 这种期望值得与人的直觉一致。
-    p 值在文档里写作 `p=0.01`（不带正号），所以 signed=False 走无符号分支。
+    **全脚本统一走这里，不要在别处混用 `round()` / `f"{v:.2f}"`**——两者都可能在
+    `.xx5` 边界上给出与锚点不同的字面量，症状是"文档明明对却报找不到锚点"。
+
+    `signed` 是**独立于精度**的第二维度：文档的净值与拒单率列不带正号
+    （`1.3689` / `1.02%`），年化与超额列带（`+4.95%` / `+0.98pp`）。
+    加新锚点前先回文档确认这一列有没有 `+`，别默认。
+
+    `p` 值在文档里写作 `p=0.01`（不带正号），所以 `signed=False` 也用于它。
     """
     q = Decimal(str(v)).quantize(Decimal(1).scaleb(-nd), rounding=ROUND_HALF_UP)
     s = f"{abs(q):.{nd}f}"
@@ -147,7 +169,7 @@ def v2_row_checks(rows):
 def build_checks():
     rows = load_summary()
     ex = {g: float(rows[g]["excess_pp"]) for g in GROUPS}
-    e20, n20 = early20_excess_pp()
+    e20, _n20 = early20_excess_pp()
     s, lo, hi, p = sharpe_conclusion()
 
     # 五组超额的三种写法（文档里出现的三种排版）

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 优化建模与求解层（M3/M4）
 =========================
@@ -19,8 +18,8 @@
 """
 import warnings
 
-import numpy as np
 import cvxpy as cp
+import numpy as np
 
 EPS = 1e-8
 

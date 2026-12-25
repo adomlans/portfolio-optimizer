@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """golden output 对比：对外结论数字的冻结快照守卫。
 
 为什么需要这一层（而 `check_docs_numbers.py` 不够）：

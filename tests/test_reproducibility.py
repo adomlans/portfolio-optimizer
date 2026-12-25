@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """复现性契约：同一份数据 + 同一组种子 + 同一求解器，必须逐位可重复。
 
 对外所有数字（+0.98 / +1.27 / +4.16 / +2.00 / −0.03、前 20 期 −7.66pp、
@@ -9,15 +8,15 @@
 import sys
 from pathlib import Path
 
-import numpy as np
 import cvxpy as cp
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from bootstrap import stationary_block_indices, compare  # noqa: E402
-from model import solve_min_variance, _solve  # noqa: E402
+from bootstrap import compare, stationary_block_indices  # noqa: E402
+from model import _solve, solve_min_variance  # noqa: E402
 
 
 def fake_returns(T=300, n=5, seed=7):
