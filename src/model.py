@@ -17,10 +17,48 @@
 对应讲义：二次型/正定（1.6）、凸优化（2.4）、约束优化与正则（2.7）。
 行业约束体现"可行域被约束切小"的思想。
 """
+import warnings
+
 import numpy as np
 import cvxpy as cp
 
 EPS = 1e-8
+
+# 最近一次 _solve 实际使用的后端（供调用方留痕 / 测试断言）。
+# 只加可观测性，不改变求解顺序：仍是 OSQP → OSQP(旧参数名) → 默认。
+_LAST_SOLVER = {"name": None, "fell_back": False}
+
+
+def last_solver_name():
+    """返回最近一次 _solve 实际报出的求解器名；未求解过则为 None。"""
+    return _LAST_SOLVER["name"]
+
+
+def last_solve_fell_back():
+    """最近一次 _solve 是否走到了"回退默认求解器"那一档。"""
+    return _LAST_SOLVER["fell_back"]
+
+
+def _record_solver(used):
+    """登记本次实际后端；只要不是 OSQP 就必须留声。
+
+    两种"非 OSQP"的成因要说清，别把结构性路由当成故障：
+    - 含**二次约束**（TE 预算 `quad_form(w−w_bench, Σ) ≤ te²`）时问题变成 QCQP，
+      OSQP 只能解 QP，实测会抛
+      `SolverError: Problem could not be reduced to a QP ...`，
+      于是必然走 CLARABEL 这类锥求解器 —— 这是**设计如此**，不是降级。
+    - 真降级（OSQP 适用但迭代失败）时同样落到这里。
+    两者对复现的含义相同：该条结果绑定 `used` 的版本，不是 osqp 的版本。
+    """
+    _LAST_SOLVER["name"] = used
+    _LAST_SOLVER["fell_back"] = used is not None and used != "OSQP"
+    if _LAST_SOLVER["fell_back"]:
+        warnings.warn(
+            f"本次求解后端 = {used}（非 OSQP）；该结果绑定 {used} 版本，"
+            "跨环境逐位复现以 requirements.txt 里对应 pin 为准。",
+            UserWarning, stacklevel=3,
+        )
+    return used
 
 
 def _base_constraints(w, w_max, sectors=None, sector_caps=None):
@@ -114,7 +152,14 @@ def _repair_bounds(w, w_max=1.0, sectors=None, sector_caps=None, tol=1e-3):
 
 
 def _solve(prob, w, w_max=1.0, sectors=None, sector_caps=None):
-    """优先用 OSQP 求 QP，精度不足时回退默认求解器。
+    """优先用 OSQP 求 QP；不可归约为 QP 或精度不足时回退默认求解器。
+
+    **后端留痕（2026-12-25 补）**：成功的那个后端会记进 `last_solver_name()`，
+    非 OSQP 时发 `UserWarning`。实测事实：
+    - 最小方差 / 风险厌恶 / 目标收益（纯 QP）→ 后端 = **OSQP**；
+    - 指数增强（TE 预算）含二次约束，是 QCQP，OSQP 结构上不适用（实测抛
+      `SolverError: Problem could not be reduced to a QP ...`）→ 后端 = **CLARABEL**。
+    所以"TE 相关数字绑定 clarabel 版本、其余绑定 osqp 版本"，两处都要 pin。
 
     只接受状态为 optimal/optimal_inaccurate 且全有限的解（infeasible_inaccurate
     的残值可能是 NaN 或越界点，直接放行会在下游炸出更难懂的错）；
@@ -128,6 +173,7 @@ def _solve(prob, w, w_max=1.0, sectors=None, sector_caps=None):
         {},
     )
     val = None
+    used = None
     for kwargs in attempts:
         try:
             prob.solve(**kwargs)
@@ -138,9 +184,12 @@ def _solve(prob, w, w_max=1.0, sectors=None, sector_caps=None):
                 and v is not None
                 and np.all(np.isfinite(np.asarray(v, dtype=float)))):
             val = np.asarray(v, dtype=float)
+            used = getattr(getattr(prob, "solver_stats", None), "solver_name", None)
             break
     if val is None:
+        _LAST_SOLVER["name"], _LAST_SOLVER["fell_back"] = None, False
         raise RuntimeError(f"求解未成功: {prob.status}")
+    _record_solver(used)
     weights = np.clip(val, 0, None)
     s = weights.sum()
     if s <= 0:

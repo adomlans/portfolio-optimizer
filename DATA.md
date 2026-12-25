@@ -93,7 +93,27 @@ python scripts/backtest_ext.py --repo . --out .tmp/v11/full2022 --periods 58 \
 文档中的测试数随版本漂移，完整链条（文档证据与日志证据并列，不只留漂亮链条）：
 
 - 文档证据：51/39 → 60 → 90（由 `.tmp/readme_fix.py`、`patch_7cc1706.py` 锚点证实）。
-- 日志实证：80 → 81 → 90 → 101 → 103 → 105（`b5ed4f9`：10 failed, 105 passed）→ 115 → 117 → 119（`c023591` 补 `tests/test_manifest_schema.py` 2 例）→ 125（`test_reproducibility.py` 6 例）。
+- 日志实证：80 → 81 → 90 → 101 → 103 → 105（`b5ed4f9`：10 failed, 105 passed）→ 115 → 117 → 119（`c023591` 补 `tests/test_manifest_schema.py` 2 例）→ 125（`test_reproducibility.py` 6 例）→ 128（求解器留痕与 TE 后端断言 2 例）。
 - 两处不完美环节如实保留：`b5ed4f9` 日志未全绿但 README 已写 115 passed（首个全绿 115 = `965b31c`）；
   `a5156b8` 为 90 passed + 6 errors。
-- 当前基线：**125 passed**（117 为 `4340d22` 基线；119 含 manifest 字段契约 2 例；125 再加 `tests/test_reproducibility.py` 6 例）。
+- 当前基线：**128 passed**（117 为 `4340d22` 基线；119 加 manifest 字段契约 2 例；125 加 `test_reproducibility.py` 6 例；128 再加求解器留痕/TE 后端 2 例）。
+
+---
+
+## 附录：CI 覆盖边界（哪些校验进 CI，哪些只在本地）
+
+分界线只有一条：**是否依赖 2.1 GB 行情缓存 `data/prices/`（.gitignore 内、fresh clone 没有）**。
+
+| 校验 | 在哪跑 | 依赖 | 说明 |
+|---|---|---|---|
+| `pytest -q`（128 项） | **CI** + 本地 | 无网络、无行情缓存 | 缺缓存的用例自己 skip（`test_manifest_schema.py` 的运行契约） |
+| `scripts/check_app.py` | **CI** + 本地 | 仅仓内 `outputs/` | V1 双数据源 5 策略 + V2 五 tab 断言 |
+| `scripts/check_docs_numbers.py` | **CI** + 本地 | 文档 + `outputs/v2/summary.csv` / `attrib_first20.csv` / `run_manifest.json` | 白名单式：只锁五组超额、前 20 期几何超额、夏普差 + 区间 + p |
+| `scripts/verify_prices.py` | **仅本地** | `data/prices/`（2.1 GB，不入仓） | 1,098/1,098 sha256 对账；CI 里没有缓存，塞进去必红 |
+
+本地一把跑全：`pwsh -File scripts\repro.ps1 check-all`（测试 + 页面 + 文档数字）；
+数据对账单独：`pwsh -File scripts\repro.ps1 check-data`。
+
+**可选数据路径**：`requirements.txt` 里 akshare 被注释（默认 demo 用合成数据、测试不联网）。
+需要重抓真实行情时手动装，版本按当时标定值写死，不要浮动：
+`pip install "akshare==1.18.97"`，然后 `python main.py --source real`。

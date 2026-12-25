@@ -47,7 +47,7 @@
 **在仓库里（`git clone` 即可看/可审）**
 
 - 代码：`src/`（模型·估计·回测·自举·压力·PIT 数据层）、`scripts/`（体检·探针·归因·构建）、`app.py`、`main.py`
-- 测试：`tests/`，**125 项**，`python -X utf8 -m pytest -q`
+- 测试：`tests/`，**128 项**，`python -X utf8 -m pytest -q`
 - 结果：`outputs/` 29 个（前沿图、净值、一页纸 PDF、归因瀑布图、`run_manifest.json`、`outputs/v2/` 五张冻结小表）
 - 数据层：`data/` 70 个（549 只行业归属、97 个月基准权重、27 次成分调整的公告原件、限值表、宏观序列）
 - 文档：`README.md` / `00-先读我.md` / `PAPER.md` / `V2-扩围回测报告.md` / `V2.1-前20期归因.md` / `REVISION_LOG.md` / `DATA.md`
@@ -67,7 +67,7 @@
 
 ```text
 pip install -r requirements.txt
-python -X utf8 -m pytest -q                 # 期望：125 passed
+python -X utf8 -m pytest -q                 # 期望：128 passed
 python -X utf8 scripts/check_app.py         # 期望：FAILED: 0（V2 页五 tab 全部签过）
 python -X utf8 main.py --source real        # 重跑 V1 主回测（需 data/real_prices.csv，已在仓）
 streamlit run app.py                        # 交互演示（V1 页 + V2 页五 tab）
@@ -94,6 +94,29 @@ python -X utf8 scripts/attrib_window.py --help   # 归因脚本用法
 - **V2**（个股池数据层与扩围回测）：预注册 + AI 双 agent 工作流（"导师"做核验裁决，"执行方"做改动与提交），全程 git 留痕。
 
 判断依据不是声明，是提交历史：每个数字的改动都能在 `REVISION_LOG.md` 找到触发原因，`git log` 里能看到"先核验、后改数"的顺序。
+
+---
+
+## 7.1 作者与历史署名（说清楚，避免二次猜测）
+
+当前仓库**文件层**署名统一为 `adomlans`（`PAPER.md`、V2/V2.1 报告、一页纸角标、`src/onepager*.py`）。
+
+**git 历史的提交作者名包含早期真实姓名，未改写历史**：改写会改变全部 commit hash、需要重打 `v1.1.0` / `v1.1.1` 两个 tag 并重建 Releases，破坏"数字与提交一一对应"的可追溯性。两者相权，这里选择"保持哈希、显式声明"。
+
+如需匿名化历史，请自行 `git filter-repo`，并接受上述全部后果。相关决定与批次记录见 `REVISION_LOG.md` §6 / §7。
+
+---
+
+## 7.2 每个数字绑定的是哪个求解器（复现前必读）
+
+同一份数据、同一组种子，**换求解器后端权重就会在 1e-6 量级分叉**。本仓实测：
+
+| 结果 | 实际后端 | 原因 |
+|---|---|---|
+| 最小方差 / 风险厌恶 / 目标收益（V1 主回测、V2 扩围） | **OSQP 1.0.5** | 纯 QP，`src/model.py` 显式指定 |
+| 指数增强（TE 预算）那条线 | **CLARABEL 0.11.1** | TE 约束是二次约束 → 问题变 QCQP，OSQP 只能解 QP，实测抛 `SolverError: Problem could not be reduced to a QP` |
+
+所以 `requirements.txt` 同时 pin 了 `osqp==1.0.5` 与 `clarabel==0.11.1`；`src/model.py` 每次求解都把实际后端记进 `last_solver_name()`，非 OSQP 时发警告。**"逐位可复现"的适用范围是同环境 + 同后端 + 同线程配置**；跨平台（ubuntu CI vs 本机 Windows）只保证 1e-6 量级接近。
 
 ---
 

@@ -8,7 +8,7 @@
   任一步失败立即抛出并以非 0 退出，绝不"报个警告继续跑"。
 
 .PARAMETER Task
-  test | check-app | check-all | check-data | reproduce | v2-tables | help
+  test | check-app | check-docs | check-all | check-data | reproduce | v2-tables | help
 
 .PARAMETER Python
   解释器路径，默认取 PATH 里的 python。
@@ -20,7 +20,7 @@
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('test', 'check-app', 'check-all', 'check-data', 'reproduce', 'v2-tables', 'help')]
+    [ValidateSet('test', 'check-app', 'check-docs', 'check-all', 'check-data', 'reproduce', 'v2-tables', 'help')]
     [string]$Task = 'help',
 
     [string]$Python = 'python'
@@ -45,9 +45,14 @@ switch ($Task) {
     'check-app' {
         Invoke-Py @('scripts\check_app.py')
     }
+    'check-docs' {
+        # 白名单式校验：五组超额 / 前 20 期 −7.66pp / 夏普差 + p 值，只锁对外结论
+        Invoke-Py @('scripts\check_docs_numbers.py')
+    }
     'check-all' {
         Invoke-Py @('-m', 'pytest', '-q')
         Invoke-Py @('scripts\check_app.py')
+        Invoke-Py @('scripts\check_docs_numbers.py')
     }
     'check-data' {
         # 需要 data/prices/ 缓存；缺失时脚本会明确报缺哪个文件，不会静默跳过

@@ -32,3 +32,10 @@ jobs:
 
       - name: 页面自检（V1 双数据源 5 策略 + V2 五 tab）
         run: python -X utf8 scripts/check_app.py
+
+      # 白名单式文档数字校验：只读文档 + 仓内小产物（summary.csv / attrib_first20.csv /
+      # run_manifest.json），不碰 2.1 GB 行情缓存，所以能进 CI。
+      # 数据哈希对账（scripts/verify_prices.py）相反：依赖本地 data/prices/ 缓存，只在
+      # `pwsh -File scripts\repro.ps1 check-data` 本地跑，不进 CI。
+      - name: 文档数字校验（白名单：五组超额 / 前 20 期 / 夏普结论）
+        run: python -X utf8 scripts/check_docs_numbers.py
