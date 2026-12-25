@@ -27,24 +27,61 @@
 
 ## 分发政策
 
-- **原始行情不分发**：`data/prices/`（约 65 MB）仅存本机，不入仓、不随作品包发送。
+- **原始行情不分发**：`data/prices/`（约 65 MB gzip / 解压后约 2.1 GB）仅存本机，不入仓、不随作品包发送。
 - 入仓的只有派生小表与可核验的 manifest（逐文件 sha256）与全量取数日志。
 - 限值表依赖 spec v4 与 `probe_sha256`（见 `data/limit_table_meta.json`）；改判据必须走预注册
   changelog，不得静默改动。
 - `.tmp/` 中的核验脚本与日志未入仓（gitignore），全部可复跑再生；入仓留档以
   `data/*_manifest.csv` / `data/*_meta.json` 与 git 历史为准。
 
+## 行情缓存怎么取回（fresh clone 必读）
+
+`data/prices/` 里有 549 只 × 2 种口径（raw / hfq）共 1,098 个 `.csv.gz`，manifest 记着每个文件的
+行数、起止日期、字节数与 sha256。克隆本仓后没有这批文件，扩围回测（`scripts/backtest_ext.py`）
+与运行契约测试会因此跳过——这是设计如此，不是坏了。取回有两条路：
+
+**路线 A：自己重抓（公开、可验证，但尾部会漂移）**
+
+```text
+python scripts/fetch_stock_prices.py --limit 3        # 冒烟，先确认新浪接口可用
+python scripts/fetch_stock_prices.py                  # 全量，单线程 1.5s/只，约 30–40 分钟
+python scripts/verify_prices.py                       # 与 manifest 逐只对账
+```
+
+取数纪律写在脚本头里：单线程、失败即停、不换源、每只落盘后立即追加 manifest（可断点续跑）。
+`verify_prices.py` 会把每只判成 IDENTICAL / EXTENDED / DRIFT / MISSING / CORRUPT：重抓通常会得到
+**EXTENDED**——起点一致、但末尾多了 manifest 之后的新交易日，这是预期的，代价是回测末尾几日
+的数字会与论文略有差异；`--strict` 只在拿到逐字节一致的冻结数据包时才有意义。
+
+**路线 B：用作者的冻结数据包（能逐位复现）**
+
+数据包不随仓库分发（避免 2.1 GB 进 git 历史与许可证争议），需要时向作者索取，解压到 `data/prices/`
+后跑 `python scripts/verify_prices.py --strict`，全绿即代表与论文同一份数据。作者本地 2026-12-25
+实测：**1,098/1,098 全部 IDENTICAL，扩围回测可逐位复现**。
+
+**跑扩围回测（五组基线，口径见 `REVISION_LOG.md` §4）**
+
+```text
+python scripts/backtest_ext.py --repo . --out .tmp/v11/full2022 --periods 58 \
+  --start 2022-01-04 --max-assets 300 \
+  --industry-map data/industry_map.csv --bench-csv data/bench_weights_full.csv
+```
+
+`full_all` / `full_ex13` 用默认起点，`d02` / `d05` 追加 `--delta 0.2` / `--delta 0.5`，`full_ex13`
+额外 `--exclude-codes <13 只清单>`；五组命令的一次性批量写法见 `PAPER.md` 附录 A。
+
 ## 再生路径（`scripts/*` → `data/*`）
 
 | 脚本 | 产物 |
 |---|---|
 | `scripts/fetch_stock_prices.py` | `data/prices/`（raw + hfq）→ `data/prices_manifest.csv`、`data/prices_fetch_log.csv` |
+| `scripts/verify_prices.py` | 无产物；对账 `data/prices/` 与 manifest，四类判定 + 退出码 |
 | `scripts/build_pit_universe.py` | `data/pit_rosters.csv`（由 `data/announcements/` 公告构建） |
 | `scripts/run_batch_probes.py` | `data/probe_limit_days.csv`、`data/probe_report.json`（P-LIST + P-ST v4 门） |
 | `scripts/build_limit_table.py` | `data/limit_table.csv` + `data/limit_table_meta.json` |
 | `scripts/fetch_sse_name_history.py` | `data/sse_name_history.csv`、`data/sse_st_identity.csv` |
 | `scripts/fetch_macro.py` | `data/macro_raw.csv` + `data/macro_raw_meta.json` |
-| `scripts/scrape_industry_map.py` | 行业词表（任务 5，待东财解除限流） |
+| `scripts/build_industry_map_from_csindex.py` | `data/industry_map_csindex.csv`（536 只，中证移动端接口）→ `data/industry_map.csv`（549，含人工补录） |
 
 ## 测试数演进链
 
