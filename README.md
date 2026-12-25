@@ -10,9 +10,9 @@
 - 549 只个股、raw 与 hfq 各 1,002,994 行行情（V2 数据层，原始文件本地 `data/prices/` 不入仓）
 - 20,868 个限价日（v4 探针门，549 码全表；策略范围 8,861）
 
-**当前版本**：`v1.1.0`（2026-12-25）— 等权基准口径对称化；超额算法已于同日统一为比值法
-（`v1.1.1`，见 `REVISION_LOG.md` §5-D，tag 待打）。
-详见 [Releases](https://github.com/adomlans/portfolio-optimizer/releases/tag/v1.1.0)
+**当前版本**：`v1.1.1`（2026-12-25）— 超额算法统一为比值法（`v1.1.0` 同一日完成等权基准口径对称化；
+两者净值与回测结果相同，只是超额列算法对齐）。
+详见 [Releases](https://github.com/adomlans/portfolio-optimizer/releases/tag/v1.1.1)
 与 `RELEASE_NOTES.md`；旧口径数字见 `REVISION_LOG.md`。
 
 **V2 扩围回测（已完成，2022-01~2026-12，58 期）**：
