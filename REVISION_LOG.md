@@ -220,3 +220,22 @@ ubuntu CI 与本机 Windows 之间只保证 1e-6 量级接近：浮点求和顺�
 - `check_docs_numbers.py`：防"文档写错/文档落后于产物"——比对**文档 vs 产物**；
 - `test_golden_numbers.py`：防"产物自己变了"——比对**当前产物 vs 历史冻结值**。
 一个工程化 PR 顺手改默认参数重算 `summary.csv`，文档校验会跟着一起漂（两边一致），只有 golden 层能拦住。
+
+### 8.4 分支保护终于落地（Rulesets，2026-12-25）
+
+此前两次用**经典分支保护表单**点 Create 都没生效（`GET /branches/main` 一直是 `protected: false`）。
+根因不是表单结构，而是 GitHub 在这类设置提交时弹 **"Confirm access" 密码再认证**；自动化点完 Create
+只落在一个等待密码的弹窗上，看起来"点了没反应"。用户本人完成一次再认证后，同一套点击立刻生效。
+
+落地配置（Ruleset，非经典规则；id `30501896`，name `protect-main`）：
+
+| 项 | 值 |
+|---|---|
+| Enforcement | Active |
+| Target | `~DEFAULT_BRANCH`（即 main，1 个目标） |
+| 规则 | `required_status_checks`（必需检查 `test`，来源 GitHub Actions）、`deletion`、`non_fast_forward` |
+| Bypass | Repository admin（Always allow）——保留纯文档紧急直推的出口 |
+| 未开 | "Require a pull request before merging"（研究仓单人维护，强开会把日常文档改动也堵死） |
+
+复核证据：`GET https://api.github.com/repos/adomlans/portfolio-optimizer/branches/main` → `protected: true`。
+
