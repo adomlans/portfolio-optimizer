@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -46,6 +47,17 @@ def annualize(total_growth: float, periods: int) -> float:
     """
     years = periods * 21 / TRADING_DAYS
     return total_growth ** (1 / years) - 1
+
+
+def excess_ratio(nav_p: float, nav_eq: float, periods: int) -> float:
+    """超额一律用**比值法**：`(nav_p / nav_eq)^(1/years) − 1`，即相对累计净值的年化。
+
+    为什么不用差值法（`ann_p − ann_eq`）：两条年化率相减在高波动短窗上会放大误差
+    （前 20 期同一份数据 −7.66 vs −9.15，差 1.49pp），而比值法可直接对两条净值核验。
+    统一动因见 REVISION_LOG.md §5；v1.1 之前的差值法数字留档在 §2/§4。
+    """
+    years = periods * 21 / TRADING_DAYS
+    return (nav_p / nav_eq) ** (1 / years) - 1
 
 
 def main() -> int:
@@ -79,7 +91,7 @@ def main() -> int:
             "nav_eq_end": round(eq_last, 8),
             "ann_p": round(ann_p, 6),
             "ann_eq": round(ann_eq, 6),
-            "excess_pp": round((ann_p - ann_eq) * 100, 2),
+            "excess_pp": round(excess_ratio(float(man["nav_end"]), eq_last, periods) * 100, 2),
             "reject_rate": man.get("reject", {}).get("rate"),
             "bench_convention": man.get("bench_convention"),
         })
@@ -93,9 +105,11 @@ def main() -> int:
         df.to_csv(out / name, index=False, float_format="%.8g")
 
     if args.attrib_first20:
-        df20 = pd.read_csv(args.attrib_first20)
-        df20.to_csv(out / "attrib_first20.csv", index=False, float_format="%.8g")
-        print(f"  另写入 attrib_first20({len(df20)})")
+        # 逐字节复制：这份是「冻结产物」，精度与列顺序由 attrib_window.py 决定，builder 不改写
+        dst = out / "attrib_first20.csv"
+        if args.attrib_first20.resolve() != dst.resolve():
+            shutil.copyfile(args.attrib_first20, dst)
+        print(f"  另写入 attrib_first20({len(pd.read_csv(dst))} 期，原样复制)")
 
     print(f"写入 {out.relative_to(ROOT)}：nav_five({len(nav_all)}) / summary({len(summary_rows)})")
     for row in summary_rows:

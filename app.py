@@ -149,7 +149,7 @@ def render_v2():
     c[2].metric("前 20 期（2019-12~2022-01）", "−7.66pp", "跑输 · 累计 −12.4%")
     c[3].metric("低波敞口解释力", "82%", "R²=0.851 · 残差 −1.97pp/年")
 
-    st.warning("这三个数必须一起读：+4.12pp 主要是**低波风格租金**，且符号由窗口切在哪一年决定。"
+    st.warning("这三个数必须一起读：+4.16pp 主要是**低波风格租金**，且符号由窗口切在哪一年决定。"
                "本项目**不作 alpha 声明**；详见 `V2-扩围回测报告.md` §0 与 §7。")
 
     t1, t2, t3, t4, t5 = st.tabs(["五组基线", "2022+ 归因", "前 20 期归因", "低波复核", "口径与复现"])
@@ -164,7 +164,8 @@ def render_v2():
         st.dataframe(show[["group", "期数", "策略年化", "等权年化", "超额(pp)", "拒单率"]],
                      use_container_width=True, hide_index=True)
         st.caption("δ=0 / 0.2 / 0.5 三组年化 3.17% → 1.03% → −0.99%：μ 若真有信息，放大它应当更好；"
-                   "实测收益递减、波动递增（12.5% → 16.8% → 18.6%）→ δ 只是稀释风险项。")
+                   "实测收益递减、波动递增（12.5% → 16.8% → 18.6%）→ δ 只是稀释风险项。"
+                   "超额列一律比值法 `(nav_p/nav_eq)^(1/years) − 1`（见 `REVISION_LOG.md` §5-D）。")
 
         left, right = st.columns([1.6, 1])
         with left:
@@ -175,7 +176,7 @@ def render_v2():
         with right:
             st.subheader("超额（pp/年）")
             st.bar_chart(summ.set_index("group")["excess_pp"], height=330)
-            st.caption("全区间 +1.02pp 是两段相反结果的加权残差，不是稳定优势。")
+            st.caption("全区间 +0.98pp 是两段相反结果的加权残差，不是稳定优势。")
 
         st.subheader("等权基准：旧口径 → 对称口径")
         st.markdown(
@@ -204,14 +205,17 @@ def render_v2():
             ("复利修正（低波组合波动小，非 alpha）", "+1.22"),
             ("几何超额 · v1.0 不对称口径", "+3.41"),
             ("基准口径修正（把等权跳空还给基准）", "+0.71"),
-            ("几何超额 · v1.1 对称口径", "+4.12"),
+            ("几何超额 · v1.1 对称口径（差值法链条）", "+4.12"),
+            ("对外超额 · 比值法（顶部指标 / summary.csv）", "+4.16"),
         ]
         st.dataframe(pd.DataFrame([{"层": k, "pp/年": v} for k, v in rows]),
                      use_container_width=True, hide_index=True)
         st.caption(
             "**显示规则**：分量按两位小数显示，逐项相加得 3.40；精确值为 3.4083"
             "（毛 3.3630 − 摩擦 1.1767 = 净 2.1863，+ 复利 1.2220）。末四行按 "
-            "`REVISION_LOG.md` §2 的精确值列示，不采用两位小数相加——否则会重新产出 +3.42 那种舍入产物。")
+            "`REVISION_LOG.md` §2 的精确值列示，不采用两位小数相加——否则会重新产出 +3.42 那种舍入产物。"
+            "链条本身是**差值法**（`ann_p − ann_eq`）；对外口径已统一为**比值法** +4.16pp"
+            "（`REVISION_LOG.md` §5-D），两者末值差 0.04pp 属复利近似，不重算链条各分项。")
 
         st.subheader("逐期净超额（%）")
         chart_df = attrib.set_index("date")[["net_excess"]].copy()
