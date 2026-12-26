@@ -9,10 +9,8 @@
 """
 import glob
 import os
-
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 REPO = str(Path(__file__).resolve().parent.parent)  # repo root (scripts/..)
@@ -40,8 +38,10 @@ for k in range(0, len(cal) - WINDOW - STEP, STEP):
     if d.strftime("%Y-%m-%d") < START:
         continue
     e, dnext = cal[k + WINDOW], cal[min(k + WINDOW + STEP - 1, len(cal) - 1)]
-    act = rosters[(rosters.in_from <= d.strftime("%Y-%m-%d")) &
-                  (rosters.in_to >= d.strftime("%Y-%m-%d"))]["stock_code"]
+    _d = d.strftime("%Y-%m-%d")
+    # 半开口径：in_to 不含当日（与 backtest_ext.py 的 is_member 同规范，见 REVISION_LOG §8.14①）
+    act = rosters[(rosters.in_from <= _d) &
+                  ((rosters.in_to == "OPEN") | (rosters.in_to > _d))]["stock_code"]
     codes = [c for c in act if c in close.columns]
     if len(codes) < 50:
         continue
