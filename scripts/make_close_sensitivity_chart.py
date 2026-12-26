@@ -47,7 +47,11 @@ ax1.set_yticklabels([LABEL[g] for g in order], fontsize=11, color="#22303c")
 ax1.axvline(0, color="#333", linewidth=1.0)
 ax1.set_xlim(min(diff) * 1.42, 0.10)
 ax1.set_xlabel("期末净值差（t+1 收盘 vs t+1 开盘，%）", fontsize=10.5, color="#22303c")
-ax1.set_title("五组净值全线更低：0.38% ~ 1.21%", fontsize=12.5, pad=12, color="#12222e")
+if not (diff < 0).all():
+    raise SystemExit(f"标题假设'五组净值全线更低'，但 nav_diff_pct 含非负值：{diff.tolist()}")
+_nlo, _nhi = float(diff.abs().min()), float(diff.abs().max())
+ax1.set_title(f"五组净值全线更低：{_nlo:.2f}% ~ {_nhi:.2f}%", fontsize=12.5, pad=12,
+              color="#12222e")
 for y, v in zip(ypos, diff):
     ax1.text(v - 0.028, y, f"{v:.2f}%", va="center", ha="right",
              fontsize=11.5, color="#0d2b44", fontweight="bold")
@@ -72,7 +76,13 @@ lo = float(min(eo.min(), ec.min()))
 hi = float(max(eo.max(), ec.max()))
 ax2.set_xlim(lo - 0.75, hi + 1.35)
 ax2.set_xlabel("相对等权的年化超额（pp）", fontsize=10.5, color="#22303c")
-ax2.set_title("超额同向下移 0.05 ~ 0.26pp，符号一个没翻", fontsize=12.5, pad=12,
+# 标题里的区间从 CSV 现算，不手写——上一版手写 "0.05 ~ 0.26pp" 的下界是错的
+# （实际最靠近 0 的那组是 −0.08）。数据一旦不再"全部下移"就直接失败，不静默画歪。
+_ediff = df.loc[order, "excess_diff_pp"].astype(float)
+if not (_ediff < 0).all():
+    raise SystemExit(f"标题假设'五组全部下移'，但 excess_diff_pp 含非负值：{_ediff.tolist()}")
+_dlo, _dhi = float(_ediff.abs().min()), float(_ediff.abs().max())
+ax2.set_title(f"超额同向下移 {_dlo:.2f} ~ {_dhi:.2f}pp，符号一个没翻", fontsize=12.5, pad=12,
               color="#12222e")
 for y, a, b in zip(ypos, eo, ec):
     # 一律放右侧：左侧是 y 轴标签区，贴过去会压住组名（δ=0.5 那行就撞过）。

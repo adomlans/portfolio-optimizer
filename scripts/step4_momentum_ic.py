@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Step 4：主信号 12-1 个月截面动量（§5）的预注册检验 + 功利下限。
+"""Step 4：主信号 12-1 个月截面动量（§5）的预注册检验 + 功效下限。
 
 严格按 `个股池预注册计划.md` 执行，不改任何条款：
 
-- 信号（§5）：12-1 个月 = `close[d-21] / close[d-252] - 1`（跳最近一月，避开短期反转）
+- 信号（§5）：12-1 个月 = 名义 `close[d-21] / close[d-252] - 1`（跳最近一月，避开短期反转）。
+  实现取 `d-21` 与 `d-251` 两个位置：跳过 21 个交易日是对的，回看少 1 天（名义 252、实取 251）。
 - 前向收益：`d` 之后第一个交易日**开盘**买入 → 第 21 个交易日**收盘**卖出（与 §3 t+1 开盘口径一致）
 - 截面：点时成分（`pit_rosters` 的 in_from/in_to），主口径全 300 只（§2.1）
 - 期数：21 交易日一档、不重叠（§6），预期 2020-01 ~ 2026-12 约 84 个月度观测（§5）
@@ -75,14 +76,17 @@ def main():
         e = cal[k + LOOKBACK]               # d 之后第一个交易日（t+1 开盘买入）
         e_end = cal[min(k + LOOKBACK + STEP - 1, len(cal) - 1)]
 
-        act = ro[(ro.in_from <= d.strftime("%Y-%m-%d")) &
-                 (ro.in_to >= d.strftime("%Y-%m-%d"))]["stock_code"]
+        # 与 src/data_pit.py 的 is_member 同口径：in_from 含当日、in_to 不含当日（半开），
+        # "OPEN" 表示区间未闭合，恒在名单。
+        dstr = d.strftime("%Y-%m-%d")
+        act = ro[(ro.in_from <= dstr) &
+                 ((ro.in_to == "OPEN") | (ro.in_to > dstr))]["stock_code"]
         codes = [c for c in dict.fromkeys(act) if c in close.columns]
 
         mom, fwd = {}, {}
         for c in codes:
             p1 = close[c].iat[k + LOOKBACK - 1 - SKIP]   # d-21
-            p12 = close[c].iat[k]                        # d-252
+            p12 = close[c].iat[k]                        # d-251（名义 d-252）
             op = open_[c].get(e)
             px_end = close[c].get(e_end)
             if pd.isna(p1) or pd.isna(p12) or p12 <= 0:
