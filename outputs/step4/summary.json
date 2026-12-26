@@ -1,0 +1,52 @@
+{
+  "prereg": "个股池预注册计划.md §5（12-1 月截面动量）+ §1 证伪判据第 1 条 + §6 统计纪律",
+  "params": {
+    "lookback_days": 252,
+    "skip_days": 21,
+    "step_days": 21,
+    "min_cross_section": 50,
+    "block": 3,
+    "bootstrap_B": 10000,
+    "seed": 20261226
+  },
+  "period": {
+    "first": "2019-12-13",
+    "last": "2026-10-22",
+    "T": 80
+  },
+  "xs": {
+    "n_min": 290,
+    "n_max": 300,
+    "n_median": 297.0
+  },
+  "ic": {
+    "mean": 0.030263988546950137,
+    "sd": 0.252886199112102,
+    "se": 0.028273536589310345,
+    "t": 1.0703998225107905,
+    "p_normal_two_sided": 0.28443937915044953,
+    "p_block_bootstrap": 0.2267,
+    "ci95_bootstrap": [
+      -0.01937047435571103,
+      0.07782543041986477
+    ],
+    "share_negative": 0.425
+  },
+  "power": {
+    "mde_abs_ic_80pct": 0.07921071600556304,
+    "z_975": 1.959964,
+    "z_80": 0.841621,
+    "note": "MDE = (1.96+0.8416)*sd(IC)/sqrt(T)；|IC|低于此值不可区分于 0"
+  },
+  "multiplicity": {
+    "m_signals": 1,
+    "alpha": 0.05,
+    "alpha_bonferroni": 0.05
+  },
+  "verdict": {
+    "reject_H0": false,
+    "rule": "p_block_bootstrap < 0.05 且 |mean IC| > MDE（§1 第 1 条）",
+    "pass_p": false,
+    "pass_power": false
+  }
+}
