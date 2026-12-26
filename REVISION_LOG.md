@@ -642,3 +642,13 @@ CAP 放宽到 10% 后，少数股票能吃掉大权重，求解器用 33 只就�
 **校验**：`check_docs_numbers.py` 15 条 FAIL 0；154 passed；ruff 通过。
 
 **未做**：`--top-amount 100` 不产出任何数字、不入 `outputs/`，只留 `.tmp/verify_top100/` 诊断记录；不推 v1.2。
+
+### 8.17 `.tmp` 分类清理（2026-12-26 深夜，仓外操作）
+
+`.tmp` 是 git 忽略目录（`.gitignore:5`），一个文件都不在仓内，但攒了两个月的一次性脚本与日志，共 **562 个顶层条目 / 13.2 MB**。按「证据留着、垃圾清掉」分类：
+
+- **保留 43 项（9 MB）**：收盘敏感性三目录（`reg_open` / `close_v2` / `close_full_limits`）、历史五组运行目录（`v10` / `v11` / `v21`）、μ 诊断新旧两版（`diag_mu_vs_fwd.csv` + `diagmu_after/`）、本轮验证目录（`verify_norm` / `verify_top100` / `t100` / `cap10_probe`）、Step 4 快照（`step4_before_infix.csv`）、`top50_feasibility.csv`、中证行业源数据 `csindex_industry_all_20261224.json`（5.4 MB，行业映射的上游）、7 份口径探测 JSON/CSV，以及 10 个可复现探针脚本。
+- **删除 4778 项**：283 个一次性脚本（`mentor_*` 44、`probe_*` 38、`verify_*` 23、`patch_*` 17、`fix_*` 14…）、196 个 `.txt` 日志、13 个 `.log`、`__pycache__`、`manifest_contract_*` 空目录、`test_scrape_industry_map`（3,719 项 pytest 残留）等。
+- **删除前先归档**：`组合优化器-内部文档/.tmp-archive-2026-12-26.zip`（2.3 MB）——清空了目录视图，但审计线索可恢复。
+
+**校验**：清理后 `pytest -q` 154 passed、`check_app.py` FAILED: 0、`check_docs_numbers.py` 15 条 FAIL 0；`git status` 无新增改动（`.tmp` 本就忽略）。
