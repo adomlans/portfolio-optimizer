@@ -146,7 +146,10 @@ def main():
                     "rule": "p_block_bootstrap < 0.05 且 |mean IC| > MDE（§1 第 1 条）",
                     "pass_p": bool(passes_p), "pass_power": bool(passes_power)},
     }
-    (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    # 写 LF：`.gitattributes` 固定 eol=lf，json 若用 Windows 默认换行会每次重跑都留警告。
+    (out / "summary.json").write_text(
+        json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n"
+    )
 
     print(res.to_string(index=False))
     print()
