@@ -9,7 +9,7 @@
 | 顺序 | 读什么 | 看什么 |
 |---|---|---|
 | 1 | 本文件 §2 三句话 | 项目到底主张了什么 |
-| 2 | `README.md` 顶部「一句话」+「30 秒版」 | 四个关键数字与版本锚点（`v1.1.1`） |
+| 2 | `README.md` 顶部「一句话」+「30 秒版」 | 四个关键数字与版本锚点（`v1.1.2`） |
 | 3 | `00-先读我.md` | 作者自己写的"请重点质疑什么" |
 | 4 | `V2.1-前20期归因.md` | 最能看出水平的一份：负结果被解释闭合 |
 | 5 | `streamlit run app.py` | 现场跑，五个 tab，V2 页读冻结产物 |
@@ -47,7 +47,7 @@
 **在仓库里（`git clone` 即可看/可审）**
 
 - 代码：`src/`（模型·估计·回测·自举·压力·PIT 数据层）、`scripts/`（体检·探针·归因·构建）、`app.py`、`main.py`
-- 测试：`tests/`，**150 项**，`python -X utf8 -m pytest -q`
+- 测试：`tests/`，**154 项**，`python -X utf8 -m pytest -q`
 - 结果：`outputs/` 29 个（前沿图、净值、一页纸 PDF、归因瀑布图、`run_manifest.json`、`outputs/v2/` 五张冻结小表）
 - 数据层：`data/` 70 个（549 只行业归属、97 个月基准权重、27 次成分调整的公告原件、限值表、宏观序列）
 - 文档：`README.md` / `00-先读我.md` / `PAPER.md` / `V2-扩围回测报告.md` / `V2.1-前20期归因.md` / `REVISION_LOG.md` / `DATA.md`
@@ -67,7 +67,7 @@
 
 ```text
 pip install -r requirements.txt
-python -X utf8 -m pytest -q                 # 期望：150 passed（fresh clone 首次为 142 passed, 1 skipped，见下）
+python -X utf8 -m pytest -q                 # 期望：154 passed（fresh clone 首次为 153 passed, 1 skipped，见下）
 python -X utf8 scripts/check_app.py         # 期望：FAILED: 0（V2 页五 tab 全部签过）
 python -X utf8 main.py --source real        # 重跑 V1 主回测（需 data/real_prices.csv，已在仓）
 streamlit run app.py                        # 交互演示（V1 页 + V2 页五 tab）
@@ -142,9 +142,9 @@ python -X utf8 scripts/attrib_window.py --help   # 归因脚本用法
 
 **新读者会撞到的两件事（2026-12-25 用干净克隆实测，不是推测）**
 
-1. **fresh clone 首次跑测试是 `142 passed, 1 skipped`，不是 `150 passed`。**
+1. **fresh clone 首次跑测试是 `153 passed, 1 skipped`，不是 `154 passed`。**
    skip 的是 `tests/test_manifest_schema.py:45`，理由写着"缺 `data/prices` 行情缓存（`.gitignore` 排除，fresh clone 不炸）"。
-   `data/real_prices.csv` 在仓里，但 `data/prices` 逐股缓存不在——这是**刻意设计**：没有缓存就 skip，不假装通过。本机带缓存时才是 `150 passed`。
+   `data/real_prices.csv` 在仓里，但 `data/prices` 逐股缓存不在——这是**刻意设计**：没有缓存就 skip，不假装通过。本机带缓存时才是 `154 passed`。
 
 2. **Windows 上若环境里装了 `ortools`，跑测试会打 4 段 `Windows fatal exception: code 0xc0000139`。**
    真实原因是两条**同时成立**的东西（2026-12-25 实测，已按报错原文校正过一次早期误判）：
