@@ -69,7 +69,8 @@ def main():
 
     cal = list(close.index)
     rows = []
-    for k in range(0, len(cal) - LOOKBACK - STEP, STEP):
+    # +1：右开区间会把刚好够一期（含完整持有窗）的最后一个起点排掉。
+    for k in range(0, len(cal) - LOOKBACK - STEP + 1, STEP):
         d = cal[k + LOOKBACK - 1]           # 决策日：动量只用 d 及之前的收盘，无前视
         e = cal[k + LOOKBACK]               # d 之后第一个交易日（t+1 开盘买入）
         e_end = cal[min(k + LOOKBACK + STEP - 1, len(cal) - 1)]
