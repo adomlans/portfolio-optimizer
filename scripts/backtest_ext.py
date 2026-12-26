@@ -37,6 +37,8 @@ BUY_BP = 0.0010     # 买入 10bp
 SELL_BP = 0.0020    # 卖出 20bp
 MIN_NAMES = 50      # 最少持股数
 IND_TOL = 0.05      # 行业 ±5pp（下单时刻的硬约束，对求解器输出严格校验）
+# 归一化回填时，缺口小于此值走与原实现逐位相同的路径（保证 CAP=2% 主口径不受桶感知改动影响）
+BUCKET_GAP_EPS = 1e-6
 POST_TOL = 0.002    # 成交后行业带的机械容差 20bp（取整/现金）；不可交易股造成的撑开另按 explain 计量
 
 
@@ -224,20 +226,28 @@ def load_industry(repo: Path, map_path: str, bench_csv: str = ""):
     return code2bucket, bench
 
 
-def normalize_capped(v, cap=CAP, tol=1e-10):
+def normalize_capped(v, cap=CAP, tol=1e-10, buckets=None, bench_w=None,
+                     ind_tol=IND_TOL, bucket_eps=BUCKET_GAP_EPS):
     """求和为 1 且不越上限：先按比例缩到 <=cap，再把残余按剩余额度回填。
 
-    TODO(backlog): 本函数只保数值上限、不看行业桶，属「行业盲」。CAP=2% 时回填缺口
-    仅 1e-9 量级、对行业带无影响（五组基线不受影响）；但把 CAP 放宽做消融（实测
-    cap=10%）时，首期即把金融地产推出 ±5pp 行业带（FAIL 约束校验(目标)）。任何改
-    CAP 的实验都会撞到此处。真修法：归一化接收 bench_w/buckets 并在回填中尊重行业带，
-    且必须重跑五组基线。见 REVISION_LOG.md §4-C。
+    回填的两种路径：
+    - 缺口 < bucket_eps（默认 1e-6）：**与原实现逐位相同**（只按剩余额度比例回填）。求解器
+      输出通常只差 1e-9 量级，所以 CAP=2% 主口径的五组结果不受桶感知改动影响——这是构造性
+      保证，不是靠实测运气。
+    - 缺口 >= bucket_eps 且给了 buckets/bench_w：桶感知回填，每个行业桶能拿到的额度不超过
+      「bench + ind_tol − 该桶当前权重」的余量。用于放宽 CAP 的消融，避免把某行业推出行业带。
+      若所有桶都已顶到带上限仍补不满，直接 FAIL，不静默返回欠额组合。
+
+    背景：本函数原先只保数值上限、不看行业桶（「行业盲」）。CAP=2% 时回填缺口仅 1e-9 量级、
+    对行业带无影响；但把 CAP 放宽做消融（实测 cap=10%）时，首期即把金融地产推出 ±5pp 带。
+    见 REVISION_LOG.md §4-C / §8.15。
     """
     v = np.clip(np.asarray(v, float), 0, cap)
     s = v.sum()
     if s <= 0:
         raise SystemExit("FAIL: 求解结果全零")
     v = v * min(1.0, 1.0 / s)
+    use_bucket = buckets is not None and bench_w is not None
     for _ in range(50):
         gap = 1.0 - v.sum()
         if abs(gap) < tol:
@@ -245,8 +255,30 @@ def normalize_capped(v, cap=CAP, tol=1e-10):
         slack = np.clip(cap - v, 0, None)
         if slack.sum() <= 0:
             break
-        v = v + slack * (gap / slack.sum())
+        alloc = slack
+        if use_bucket and gap > bucket_eps:
+            alloc = slack.copy()
+            for b, wb in bench_w.items():
+                idx = [i for i, x in enumerate(buckets) if x == b]
+                if not idx:
+                    continue
+                room = float(wb + ind_tol - v[idx].sum())
+                need = float(alloc[idx].sum())
+                if need <= 0:
+                    continue
+                if room <= 0:
+                    alloc[idx] = 0.0
+                elif need > room:
+                    alloc[idx] *= room / need
+        tot = float(alloc.sum())
+        if tot <= 0:
+            break
+        v = v + alloc * (gap / tot)
         v = np.clip(v, 0, cap)
+    if use_bucket and 1.0 - float(v.sum()) > bucket_eps:
+        raise SystemExit(
+            f"FAIL: 归一化后仍缺 {1.0 - float(v.sum()):.6f}——cap={cap} 与行业带 ±{ind_tol} "
+            "下无法凑满 1（不静默返回欠额组合；见 normalize_capped docstring）")
     return v
 
 
@@ -302,7 +334,10 @@ def solve_weights(mu, cov, buckets, bench_w, delta):
             try:
                 cp.Problem(obj, cons).solve(solver=s)
                 if w.value is not None:
-                    return normalize_capped(w.value), s
+                    # cap 显式取当前模块的 CAP：normalize_capped 的默认参数在定义时求值，
+                    # 若做 CAP 消融时是在运行期改常量，默认值会仍停在 0.02 而造成错配。
+                    return normalize_capped(w.value, cap=CAP, buckets=buckets,
+                                            bench_w=bench_w), s
             except Exception:
                 continue
     raise SystemExit("FAIL: 全部求解器失败（不允许静默退回等权）")
