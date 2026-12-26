@@ -76,8 +76,9 @@ def main():
         e = cal[k + LOOKBACK]               # d 之后第一个交易日（t+1 开盘买入）
         e_end = cal[min(k + LOOKBACK + STEP - 1, len(cal) - 1)]
 
-        # 与 src/data_pit.py 的 is_member 同口径：in_from 含当日、in_to 不含当日（半开），
-        # "OPEN" 表示区间未闭合，恒在名单。
+        # 边界语义来自 src/data_pit.py 的规范（in_from 含当日、in_to 不含当日，半开；
+        # 见该文件"区间边界语义（写死，下游按此判成员）"一段），实现与
+        # scripts/backtest_ext.py 的 is_member 一致。"OPEN" 表示区间未闭合，恒在名单。
         dstr = d.strftime("%Y-%m-%d")
         act = ro[(ro.in_from <= dstr) &
                  ((ro.in_to == "OPEN") | (ro.in_to > dstr))]["stock_code"]
