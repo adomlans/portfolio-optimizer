@@ -1097,3 +1097,52 @@ returns.index[window:window+n_days]` 首日为 2020-01-10，评估段实测 **6.
 
 验收：`grep` 全仓 `.md`，`7.21%` / `14%/次` / `14%/期` / `十倍` 在 `README.md` / `PAPER.md` 零残留
 （仅本文件的历史问题记录可保留）；`check_docs_numbers.py` 15 条 FAIL 0 处；`pytest` 计数不变（181）。
+
+### 8.29 `v12probe` 重建检查 + 「持仓/成交流行序不稳定」发现（2026-12-27，Phase 2 收尾 B）
+
+只做检查、未删除 `v12probe/`；重建产物落 `.tmp/v12rebuild/run2022`（及复跑 `run2022b`），不入仓。
+
+重建命令（仓库根目录，`delta/step/warmup/exec_price` 走默认，与 `v12probe/run2022/manifest.json` 一致）：
+
+    python scripts/backtest_ext.py --start 2022-01-04 --max-assets 300 \
+      --industry-map data/industry_map.csv --bench-csv data/bench_weights_full.csv \
+      --out .tmp/v12rebuild/run2022
+
+**口径缺口（记档）**：`v12probe` 的 manifest **没有记录 `--bench-csv`**。首次不带它重跑直接 FAIL
+（「行业基准权重过期 4 个月（最近一期 2021-12，上限 3 个月）」），补 `data/bench_weights_full.csv`
+（覆盖 2018-12 ~ 2026-12）后才跑通；`data/industry_map.csv` 的 sha256 与原 manifest 逐位相同
+（`cf780b83…`）。建议下次动 `positions_export` 时把 bench 路径与 sha256 一并记录。
+
+| 文件 | 行数（旧/新） | 字节相等 | 内容逐行相等 | 数值 max\|Δ\| |
+|---|---|---|---|---|
+| `holdings.csv` | 6816 / 6816 | 否 | 是 | `w` **0.0**（键完全对齐，0 个孤儿行） |
+| `universe.csv` | 17387 / 17387 | **是** | 是 | — |
+| `nav.csv` | 58 / 58 | **是** | 是 | `nav` / `nav_eq` / `n_hold` / `cash_w` / `turnover` / `cost` 全 **0.0** |
+| `trades.csv` | 17396 / 17396 | 否 | 是 | — |
+| `rejects.csv` | 38 / 38 | 否 | 是 | — |
+| `skips.csv` | 0 / 0 | 是 | — | — |
+
+`manifest.json` 26 个字段中 **23 个全同**；仅 `generated_at`、`mode`（Phase 1 已订正的文案）与
+`positions_export`（随 holdings 的 sha 变）不同。`nav_start 0.97092506` / `nav_end 1.16255563` /
+`periods 58` / `reject {4380, 38, 0.008676}` / `skipped` / `spec`（probe v4, eps 0.0485, limit 表 sha）
+/ `industry_map.sha256` 全部逐位相同。
+
+**发现：`holdings.csv` / `trades.csv` 的行序每次运行都不同，`positions_export.sha256` 不是可复现指纹。**
+
+证据：同代码、同参数、同数据连跑两次（`run2022` / `run2022b`），`holdings.csv` sha256
+`74605474d640322d…` vs `ac155283d671b9e6…` **不同**，而内容逐行全等（排序后逐行一致）、行数同为 6816、
+`nav.csv` 字节全等、`nav_end` 同为 `1.16255563`。
+
+根因：`scripts/backtest_ext.py:505` `names = set(target) | set(w)`，随后 `:526` `for c in names` 逐个填
+`new_w`，`:542` 过滤后按 `w.items()` 顺序在 `:619` 写 `holdings.csv`、同序写 `trades.csv`；`set` 的迭代
+顺序随 Python 字符串哈希随机化（`PYTHONHASHSEED`）在进程间变化。`universe.csv` 不受影响，因为它由
+`sorted(uni)`（`:442`）构建。
+
+影响面：**数值零影响**（内容逐行全等、`nav` 字节全等），只影响两点——重跑后 sha256 无法比对；
+凡以 `positions_export.sha256` 作「逐字节复现」凭据的表述，只能证明「同一次运行内一致」。
+
+建议修复（本轮未动 `.py`，待裁）：`:526` 改为 `for c in sorted(names):`（或在落盘前对 `hold_rows` /
+`trade_rows` 排序）。一行、只改行序不改数值；改后 `positions_export.sha256` 才可作为重跑凭据。
+
+结论：`v12probe/run2022` 的 `holdings` / `universe` / `nav` **可再生、数值 100% 一致**；删除后可由上述
+命令重建。**删除动作仍等签收**，归档 zip + 逐项点名，与 Phase 1 同规矩。
