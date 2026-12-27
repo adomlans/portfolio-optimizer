@@ -504,7 +504,7 @@ def main() -> int:
         # 3) 拒单处理 + 成交（无杠杆：被拒的卖单不给买入腾出现金，买入按可用现金等比缩量）
         names = set(target) | set(w)
         tgt_eff = {}
-        for c in names:
+        for c in sorted(names):
             old = w.get(c, 0.0)
             tgt = target.get(c, 0.0)
             if abs(tgt - old) > 1e-6:
@@ -523,7 +523,7 @@ def main() -> int:
         scale = min(1.0, (sells + cash_before) / buys) if buys > 1e-15 else 1.0
 
         new_w, buy_n, sell_n = {}, 0.0, 0.0
-        for c in names:
+        for c in sorted(names):
             old = w.get(c, 0.0)
             tgt = tgt_eff[c]
             if tgt < old:
@@ -690,6 +690,10 @@ def main() -> int:
                     "NOTE": "样本不足的期不建仓、净值沿用；显式记录，禁止静默跳过"},
         "nav_start": float(nav_df.nav.iloc[0]) if len(nav_df) else None,
         "nav_end": float(nav_df.nav.iloc[-1]) if len(nav_df) else None,
+        # 行业基准宽表（--bench-csv）：重建时必须带上它才能穿过行业基准时效门
+        # （--bench-max-stale-months），故与 positions_export 同级记录；未传则记 ""。
+        "bench_csv": {"path": a.bench_csv, "sha256": sha256(Path(a.bench_csv))}
+        if a.bench_csv else "",
         # v2.0 溯源修复：持仓与宇宙落盘，供 scripts/lowvol_repro.py 等诊断重建输入。
         # 这两个文件是"诊断的输入"，不是"新结论"——改口径须同步改本块，禁止只改文件不改记录。
         "positions_export": {

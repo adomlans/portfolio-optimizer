@@ -1146,3 +1146,33 @@ returns.index[window:window+n_days]` 首日为 2020-01-10，评估段实测 **6.
 
 结论：`v12probe/run2022` 的 `holdings` / `universe` / `nav` **可再生、数值 100% 一致**；删除后可由上述
 命令重建。**删除动作仍等签收**，归档 zip + 逐项点名，与 Phase 1 同规矩。
+
+### 8.30 持仓/拒单行序确定化 + manifest 补记 `bench_csv` + README 换手口径（2026-12-27，Phase 2 收尾）
+
+依据 `导师签收-Phase2收尾与v12probe删除-2026-12-27.md`。只改 `scripts/backtest_ext.py`
+（两处迭代顺序 + 一个 manifest 字段）与 `README.md:336`；数值/判定逻辑零改动，tag 未前移。
+
+1. **行序确定化**：`scripts/backtest_ext.py:507` 与 `:526` 两处 `for c in names:` →
+   `for c in sorted(names):`（`names = set(target) | set(w)` 本身不动）。前者决定 `reject_rows`
+   顺序，后者决定 `new_w` 插入顺序 → 决定 `holdings.csv` / `trades.csv` 落盘行序。§8.29 记的
+   「行序随 `PYTHONHASHSEED` 变化、`positions_export.sha256` 不可复现」由此关闭。
+2. **`manifest.bench_csv`**：`--bench-csv` 非空时记 `{"path", "sha256"}`，为空时记 `""`，与
+   `positions_export` 同级；不倾倒 `args`。重建必须带上它才能穿过 `--bench-max-stale-months` 时效门。
+3. **`README.md:336`**：「平均换手 **4%/次**」→「**4%/期**」，与同句 `11.8%/期`、`PAPER.md:395`
+   同口径（§8.28 只改了换手率那处，此处为补齐）。
+
+**确定性验收（四项，全过）**
+
+| # | 项 | 结果 |
+|---|---|---|
+| 1 | `ruff check --no-cache scripts/backtest_ext.py` | All checks passed |
+| 2 | `pytest -q` | **181 passed**（计数不变，六处文档无需同步） |
+| 3a | 修复后连跑两次（`.tmp/v12rebuild2` / `v12rebuild3`）`holdings.csv` sha256 | **相同** `0ade0bd2de5763b133d161d619a79fda6c6417615131473882b8db0d0a086faf`（修复前两次不同） |
+| 3b | 与 `v12probe/run2022/holdings.csv` 排序后逐行比对 | **全等**，`rows = 6816`（字节不等，因原版行序随机） |
+| 3c | 与 `v12probe/run2022/nav.csv` | **字节全等**；8 个数值列 `nav / nav_eq / n_hold / cash_w / turnover / cost / ind_dev / ind_slack` max\|Δ\| 全 **0.0**；`universe.csv` 亦字节全等 |
+| 3d | 新 manifest | `bench_csv = {"path": "data\\bench_weights_full.csv", "sha256": "6d278daf344e620c…"}`；`positions_export` 的 `holdings_csv`(6816 行) / `universe_csv` sha 均在 |
+| 4 | `scripts/check_docs_numbers.py` | 15 条 **FAIL 0** |
+
+附带确认：`trades.csv` / `rejects.csv` 两次运行也**字节相同**（`rejects` 38 行），即行序确定化把
+三份明细一起收干净。`nav_start 0.97092506` / `nav_end 1.16255563` / `periods 58` /
+`reject {4380, 38, 0.008676}` 与 v12probe 逐位一致——修复只动行序。
