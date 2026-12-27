@@ -1,0 +1,113 @@
+{
+  "meta": {
+    "spec": "B-低波溢价预注册草案-v0.3-2026-12-27.md",
+    "anchor": "2020-04-21",
+    "step": 21,
+    "lookback": 250,
+    "bucket_min": 5,
+    "pick_frac": 0.2,
+    "block": 3,
+    "boot": 10000,
+    "seed": 20261227,
+    "mde_z": 2.802,
+    "alpha_adj": 0.025,
+    "m": 2,
+    "k_pass": 9,
+    "calendar_len": 1953,
+    "calendar_first": "2018-12-03",
+    "calendar_last": "2026-12-21",
+    "n_grid": 77,
+    "n_main": 57,
+    "n_neg": 20,
+    "main_first": "2022-01-11",
+    "main_last": "2026-11-20",
+    "neg_first": "2020-04-21",
+    "neg_last": "2021-12-10"
+  },
+  "disclosure": {
+    "n": 57,
+    "mean_excess": 0.004849567272554206,
+    "sd": 0.032462788304035525,
+    "se_iid": 0.004299801350924771,
+    "se_block": 0.004415938456863636,
+    "mde_iid": 0.012048043385291208,
+    "mde_block": 0.012373459556131908,
+    "ci_low": -0.005378752309544689,
+    "ci_high": 0.014596363261914437,
+    "lag1_autocorr": 0.0727963812490952,
+    "power_flag": "MDE 接近效应量级"
+  },
+  "p1": {
+    "pass": false,
+    "criteria": "ci_low > 0 且 mean_excess >= mde_block"
+  },
+  "p2": {
+    "pass": false,
+    "k": 7,
+    "k_pass": 9,
+    "qualified_all_buckets": true,
+    "binom_p_ge_k": 0.171875,
+    "buckets": {
+      "能源": {
+        "effective_periods": 57,
+        "mean_excess": 0.0018084672475604361
+      },
+      "原材料": {
+        "effective_periods": 57,
+        "mean_excess": 0.0008518273057512719
+      },
+      "工业": {
+        "effective_periods": 57,
+        "mean_excess": 0.008315429256447793
+      },
+      "可选消费": {
+        "effective_periods": 57,
+        "mean_excess": 0.009257728522650669
+      },
+      "主要消费": {
+        "effective_periods": 57,
+        "mean_excess": 0.004719387634087588
+      },
+      "医药卫生": {
+        "effective_periods": 57,
+        "mean_excess": 0.006265368874093875
+      },
+      "金融地产": {
+        "effective_periods": 57,
+        "mean_excess": 0.01085955288179892
+      },
+      "信息技术": {
+        "effective_periods": 57,
+        "mean_excess": -0.0013097972826598353
+      },
+      "电信业务": {
+        "effective_periods": 57,
+        "mean_excess": -0.004463499793517907
+      },
+      "公用事业": {
+        "effective_periods": 57,
+        "mean_excess": -0.0058261071178850425
+      }
+    }
+  },
+  "p3": {
+    "pass": false,
+    "mean_excess_neg": -0.00600789078899336,
+    "sign_main": 1,
+    "sign_neg": -1,
+    "rule": "同号 -> PASS；反号或 0 -> FAIL"
+  },
+  "verdict": {
+    "row": 4,
+    "text": "结案为负结果：写入 PAPER §9.2 第 10 行，并把 §9.1 的 82% 改为未通过预注册检验"
+  },
+  "diagnostics": {
+    "vol_missing_periods": 77,
+    "vol_missing_stocks": 198
+  },
+  "notes": [
+    "本检验是样本内预注册检验，不构成样本外确认。",
+    "零成本毛超额，不构成可实现性结论。",
+    "P3 是符号比较、无显著性水平，故不进多重性修正（m=2 只含 P1、P2）。"
+  ]
+}
