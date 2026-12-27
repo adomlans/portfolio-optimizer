@@ -1176,3 +1176,33 @@ returns.index[window:window+n_days]` 首日为 2020-01-10，评估段实测 **6.
 附带确认：`trades.csv` / `rejects.csv` 两次运行也**字节相同**（`rejects` 38 行），即行序确定化把
 三份明细一起收干净。`nav_start 0.97092506` / `nav_end 1.16255563` / `periods 58` /
 `reject {4380, 38, 0.008676}` 与 v12probe 逐位一致——修复只动行序。
+
+### 8.31 `v12probe` 归档删除（2026-12-27，Phase 2 收尾）
+
+前置条件：§8.30 的确定性验收四项全过（修复后连跑两次 `holdings.csv` sha 相同、`nav`/`universe`
+字节全等、`bench_csv` 落 manifest）——**未过不删，已过才删**。
+
+归档：`C:\Users\lenovo\Desktop\组合优化器-内部文档\.tmp-archive-v12probe-2026-12-27.zip`
+（与 Phase 1 归档同处，未放进 `.tmp/`、未提交）：**191,863 B，7 条目 = 7 文件**，
+SHA-256 `bc7a6b013c606b66b4f8de48c52afe52584ef6b78dd2e9fc9208062d9975a46a`。
+
+删除清单（逐项点名，无通配符）：
+
+| 文件 | 字节 |
+|---|---|
+| `.tmp/v12probe/run2022/holdings.csv` | 195,753 |
+| `.tmp/v12probe/run2022/manifest.json` | 3,087 |
+| `.tmp/v12probe/run2022/nav.csv` | 4,612 |
+| `.tmp/v12probe/run2022/rejects.csv` | 1,506 |
+| `.tmp/v12probe/run2022/skips.csv` | 36 |
+| `.tmp/v12probe/run2022/trades.csv` | 574,161 |
+| `.tmp/v12probe/run2022/universe.csv` | 312,976 |
+
+随后删除已被清空的 `run2022` 与 `v12probe` 目录。`Test-Path .tmp/v12probe` = False。
+
+**保留**：`.tmp/v12rebuild/`（首次重建证据，含 `run2022` 与复跑 `run2022b`）、
+`.tmp/v12rebuild2/`、`.tmp/v12rebuild3/`（确定性验收的两次）；`v21/attr_full/` 仍为全仓另一处
+三件套来源，不动。`.tmp` 顶层 41 → **42** 条目（删 1、增 2）。
+
+重建口径：命令沿用 §8.29；修复后的 manifest 自带 `bench_csv`（路径 + sha256），重建不再需要
+从旧 manifest 反推行业基准宽表。
