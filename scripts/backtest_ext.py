@@ -64,6 +64,50 @@ def top_amount_infeasible(n: int, cap: float = CAP) -> str | None:
     return None
 
 
+def robustness_feasible(pool: list[str], bench: dict[str, float], counts: dict[str, int],
+                        cap: float = CAP, tol: float = IND_TOL) -> tuple[bool, str]:
+    """v1.2 §2 可行性门禁：单向上限型行业带（`w_桶 ≤ bench[桶] + tol`）在给定池子上是否可行。
+
+    纯函数：`pool` / `bench` / `counts` 全由调用方传入，函数内不读文件、不算池子——门禁因此可
+    脱离整段回测独立复现。文案即契约（测试钉在 `tests/test_robustness_feasible.py`），
+    沿用 `top_amount_infeasible` 的抽法。
+
+    判定三项（v1.2 冻结版 §2，缺一不可）：
+    1. `N × cap > 1` —— 池子总量容量；
+    2. `Σ_桶 min(bench[桶] + tol, count_桶 × cap) ≥ 1` —— 上限型总容量（count=0 的桶上界为 0）；
+    3. 每桶上界 `≥ 0` —— 平凡，但拦 bench 数据异常（负权重）。
+
+    不可行返回 `(False, 原因)`，原因含 Σ 上界数值与截断桶明细；可行返回 `(True, "")`。
+    """
+    n = len(pool)
+    if n * cap <= 1 + 1e-9:
+        return False, (
+            f"总量不可行：池 {n} 只 × 单股上限 {cap:.0%} = {n * cap:.0%} ≤ 100%，"
+            f"可行域只剩「每只恰好 {cap:.0%}」这一个点"
+        )
+    upper: dict[str, float] = {}
+    for b in set(bench) | set(counts):
+        upper[b] = min(float(bench.get(b, 0.0)) + tol, counts.get(b, 0) * cap)
+    neg = sorted(b for b, u in upper.items() if u < -1e-12)
+    if neg:
+        return False, f"桶上界为负：{neg}（bench 数据异常，先查基准宽表，不得屏蔽）"
+    tot = sum(upper.values())
+    if tot < 1 - 1e-12:
+        cut = sorted(
+            (
+                (b, counts.get(b, 0), float(bench.get(b, 0.0)), upper[b])
+                for b in upper
+                if upper[b] < float(bench.get(b, 0.0)) + tol - 1e-12
+            ),
+            key=lambda r: r[3],
+        )
+        detail = "；".join(f"{b} count={c} bench={w:.4f} 上界={u:.4f}" for b, c, w, u in cut)
+        return False, (
+            f"Σ 上界 {tot:.6f} < 1（缺口 {1 - tot:.6f}）：小桶被 count×cap 截断 —— {detail}"
+        )
+    return True, ""
+
+
 def sha256(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else "MISSING"
 
