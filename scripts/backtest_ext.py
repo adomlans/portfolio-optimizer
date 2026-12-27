@@ -653,7 +653,7 @@ def main() -> int:
     manifest = {
         "manifest_schema": 2,  # 2: crosswalk_sha256 -> crosswalk{...} 嵌套块（bbfe143 起）；读旧字段名会 KeyError，见 data/README §12.5
         "generated_at": pd.Timestamp.now(tz="Asia/Shanghai").isoformat(timespec="seconds"),
-        "mode": "SKELETON — 目标函数与执行价口径待与 spec 对齐（见文件头 [SPEC-CHECK]）",
+        "mode": "扩围回测（预注册冻结口径）— 目标 δ·(μ@w) − w'Σw，执行价见 exec_price",
         "delta": a.delta, "step": a.step, "start": a.start, "warmup": a.warmup,
         "exec_price": a.exec_price,
         "exec_price_note": "open = 预注册主口径 t+1 开盘；close = §3.1 敏感性口径 t+1 收盘"

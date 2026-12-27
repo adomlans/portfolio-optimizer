@@ -944,3 +944,61 @@ run 目录三件套（`holdings.csv` / `universe.csv` / `nav.csv`）**已不存�
 
 **校验**：`check_docs_numbers.py` 15 条 FAIL 0 处；`pytest tests -q` → 181 passed；
 `check_app.py` → FAILED: 0；`ruff check --no-cache`（本轮改动文件）→ All checks passed。
+
+### 8.26 `.tmp` 二轮分类清理 + `mode` 文案订正（2026-12-27，Phase 1）
+
+依据 `导师裁决-Phase1-tmp分类与SKELETON文案-2026-12-27.md`。`.tmp` 全部在 `.gitignore:5` 内，
+本次只有一处仓内改动（`scripts/backtest_ext.py` 的 `mode` 文案），其余是仓外清理与留档。
+
+**① 先归档、逐项点名删（未用通配符）**
+
+归档：`组合优化器-内部文档/.tmp-archive-2026-12-27.zip`（**0.6 MB / 300 条目**），
+同目录 `.tmp-archive-2026-12-27-README.md` 写明每个对象的来源与恢复方法。
+
+删除 10 项（逐条点名）：
+
+| 对象 | 性质 |
+|---|---|
+| `v10/`（5 组 ×5 文件） | 12-24 21:42 那批五组；`nav` 与 `v11` 逐位相同，`nav_eq` 为旧基准口径 |
+| `test_data_macro/`、`test_scrape_industry_map/`、`test_sector_weights_gate/` | pytest 副产物（跑一次即重生） |
+| `bt_cap10.py`、`bt_dbg4.py` | `backtest_ext.py` 的一次性副本变体（差 33 / 44 行） |
+| `manifest_old.json`、`plan_2aca24c.md` | 旧 manifest 快照、旧计划草稿 |
+| `cmp_diag.py`、`cmp_nav.py` | 两行级对比脚本 |
+
+**② 一处口径纠错（两方都不准，以实测为准）**
+
+盘点初稿写「`v10` / `v11` 数值全一致」、裁决写「`nav_eq` 最大差 0.0336」，实测（五组逐列
+`np.nanmax(|Δ|)`）：
+
+| 组 | `nav` | `nav_eq` | 其余数值列 |
+|---|---|---|---|
+| full2022 / d02 / d05 | 0 | **0.0336406** | 全 0 |
+| full_all | 0 | **0.107716** | 全 0 |
+| full_ex13 | 0 | **0.108805** | 全 0 |
+
+即：策略净值与其余列逐位一致，唯一差异在等权基准 `nav_eq`（v1.1 基准对称化多算一格），
+**全组最大 0.1088，不是 0.0336**。裁决方向（`v11` 留、`v10` 归档后删）不受影响，数字以本表为准。
+
+**③ `mode` 文案订正（唯一仓内改动）**
+
+`scripts/backtest_ext.py:656` 原文 `SKELETON — 目标函数与执行价口径待与 spec 对齐（见文件头 [SPEC-CHECK]）`
+已过期（三项早已对齐），改为 `扩围回测（预注册冻结口径）— 目标 δ·(μ@w) − w'Σw，执行价见 exec_price`。
+历史 `.tmp` manifest 不回写。
+
+冒烟（导师指定验收）：`--periods 1` 跑通，`mode` 落新文案、`periods = 1`、`nav_end = 0.97092506`；
+冒烟目录 `smoke_mode/` 已删。
+
+**④ 未删**
+
+`v12probe/`（延后到 Phase 2 收尾；删前须重跑一次确认 `holdings/universe/nav` 可再生——它和
+`v21/attr_full/` 是目前全仓仅存的两处三件套）、A 类证据目录（`reg_open` / `close_v2` /
+`close_full_limits` / `v11` / `v21` / `diag_two` / `diagmu_after` / `step4_probe` / `verify_norm` /
+`t100` / `cap10_probe` / `verify_top100` / 中证源与口径探测）、C 类探针脚本。第 784 行笔误未动。
+
+**⑤ 删后实测**
+
+清理前 47 条目 / 428 文件 / 28.1 MB → 删后 **37 条目 / 169 文件 / 24.8 MB**；
+随后跑 `pytest` 重生 3 个 `test_*` 目录，实测顶层 **40 条目**——属预期，不是漏删（口径同 §8.17）。
+
+**校验**：`check_docs_numbers.py` 15 条 FAIL 0 处；`pytest tests -q` → **181 passed**；
+`check_app.py` → FAILED: 0；`ruff check --no-cache scripts/backtest_ext.py` → All checks passed。
