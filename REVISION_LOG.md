@@ -1002,3 +1002,74 @@ run 目录三件套（`holdings.csv` / `universe.csv` / `nav.csv`）**已不存�
 
 **校验**：`check_docs_numbers.py` 15 条 FAIL 0 处；`pytest tests -q` → **181 passed**；
 `check_app.py` → FAILED: 0；`ruff check --no-cache scripts/backtest_ext.py` → All checks passed。
+
+### 8.27 `onepager` 数据驱动化 + 生成徽标（2026-12-27，Phase 2）
+
+依据 `导师审计-onepager硬编码-2026-12-27.md` 与 `给执行AI的提示词-Phase2-onepager数据驱动化-2026-12-27.md`。
+只改 `main.py`（`meta` 组装与两处循环收集）与 `src/onepager.py`（逐处现算 + 徽标）；
+`README.md` / `PAPER.md` / 其他 `outputs/*` 零改动，tag 未前移。
+
+**① `main.py`**
+
+- 费率敏感性循环：改成持有 `out_a` / `out_b`，收集 `fee_sensitivity["{bp}bp"] = {minvar_ann_return,
+  maxsharpe_ann_return, maxsharpe_turnover}`（四个费率各一份，`walk_forward` 调用次数不变）；
+- γ 扫描循环：收集 `gamma_scan_endpoints["g0" / "g0.02"] = {avg_turnover, ann_return, mdd}`；
+- `meta` 追加 `w_max` / `span` / `n_trading_days` / `n_assets` / `avg_weights`（top-3 降序）/
+  `fee_sensitivity` / `gamma_scan_endpoints`。
+
+**② `src/onepager.py`**
+
+- KPI 基准 `0.08` / `−45.1%` / 平均换手 `4%` → `bh['sharpe']` / `bh['mdd']` / `mv['turnover']`；
+- 副标题 `250 日滚动窗口 / 21 日调仓` → `meta['window']` / `meta['rebalance']`；
+- bullet ① 持仓括注 → `meta['avg_weights']` 现算（`label.removesuffix("ETF")`，缺键则不渲染）；
+- bullet ② `7 年` → `dates` 首尾现算（`(末-首).days/365.25`，无 `dates` 时称"走前评估段"）；
+- bullet ③ `单边 5bp` → `meta['fee']*1e4`；`7.21% → 6.97%`、高换手换手率、倍数 → `fee_sensitivity` 现算；
+- bullet ④ `4.0% → 1.3%` → `gamma_scan_endpoints` 现算；`γ≥0.01 后回撤扩大` 定性句原样保留；
+- 页脚：`8 只` / 区间 / `1927` / `0≤w≤30%` / `250 日` / `21 日` / `5bp` → `meta` 现算；
+  `3 处份额折算与脏数据`、`前 60%`、`akshare 新浪源`、`2021–2025 债牛` 保留不动（审计 #13–#16）；
+- 右上角新增现算徽标：`生成于 {日期} · 样本 {span} · {n_trading_days} 个交易日`，**不写版本号**。
+
+所有缺键路径走 `.get()` 退化（不渲染该数字），无默认值兜底。
+
+**③ 16 条回执**：P0 六项（#1–#6）全部已改；P1 #7–#12 全部已改；P2 #13–#16 保留（均已实测无误）；
+缺失项（徽标）已补。逐条明细见本轮提交说明。
+
+**④ 实测发现：三处已发布文字与现算不符（本轮不改文档，交裁决）**
+
+实跑 `python main.py --source real`（380 秒）得到费率敏感性表：
+
+| 单边费率 | 最小方差年化 | 最大夏普年化 |
+|---|---|---|
+| 0bp | 7.21% | 5.35% |
+| **5bp** | **7.19%** | **5.28%** |
+| 20bp | 7.11% | 5.07% |
+| **50bp** | **6.97%** | **4.64%** |
+
+由此：
+
+1. 「5bp → 50bp，最小方差从 **7.21%** 掉到 6.97%」——**7.21% 是 0bp 的值**，5bp 是 7.19%。
+   `README.md:336`、`PAPER.md:397` 均写 7.21%，与现算差 0.02pp（起点用错费率档）。
+2. 「高换手策略 **14%/次**」——实测最大夏普换手 **11.8%/期**（`PAPER.md:395` 的 11.8% 才对，
+   `PAPER.md:398` 的"约 14%/期"错）。
+3. 「掉的幅度是它的 **10 倍**」——现算相对掉幅：最小方差 3.06%、最大夏普 12.1%，
+   比值 **≈4 倍**，不是 10 倍。
+
+图上一律按现算渲染（`7.19% → 6.97%`、`12%/次`、`4 倍`），因此**当前图与 `README.md:336` /
+`PAPER.md:397-398` 存在可解释的不一致**。文档数字属"已发布数字"红线范围，本轮一句未动，
+是否订正留导师裁决（建议：这是 0.02pp 与措辞级误差，不影响五组对外数字与任何判据）。
+
+**⑤ 产物与一致性核对**
+
+- `outputs/onepager.png` / `.pdf` 重新生成；图上 KPI（`0.77` / `−12.2%` / `4%`）与
+  `outputs/run_manifest.json` 的 `full_sample` 逐位一致（`sharpe 0.768163`、`mdd −0.121721`、
+  `turnover 0.039983`），徽标原文 `生成于 2026-12-27 · 样本 2019-01-03 ~ 2026-12-16 · 1927 个交易日`；
+- bullet ③ 现算原文：`单边 5bp、平均换手 4%/次 → 年化成本仅 0.02%；即使提到 50bp，最小方差年化
+  也只从 7.19% 掉到 6.97%，而高换手策略（12%/次）掉的幅度是它的 4 倍。`
+- bullet ① 现算原文：`（十年国债 30% / 黄金 27% / 沪深300 23%）`，与 `README:352` 的
+  30.0 / 26.6 / 23.4 一致；
+- `outputs/run_manifest.json` 内容逐字节未变（`generated_at` 不在 main.py 的 manifest 里），
+  `outputs/onepager_te.*` 的 PDF 元数据变化已 `git restore`，不纳入提交。
+
+**⑥ 校验**：`check_docs_numbers.py` 15 条 FAIL 0 处；`pytest tests -q` → **181 passed**；
+`check_app.py` → FAILED: 0；`ruff check --no-cache src/onepager.py` → All checks passed；
+`main.py` 存量告警维持 **10** 处（本轮未新增，两次循环重构处零新告警）。

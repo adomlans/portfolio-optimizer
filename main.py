@@ -225,20 +225,35 @@ def main():
     # ---------- 参数敏感性：费率与换手惩罚 ----------
     print("\n费率敏感性（同一策略在不同费率下的结果）")
     print("{:<9}{:>13}{:>12}{:>13}{:>12}".format("单边费率", "最小方差年化", "夏普", "最大夏普年化", "夏普"))
+    fee_sensitivity = {}
     for f in (0.0, 0.0005, 0.002, 0.005):
-        a = performance(walk_forward(R, "minvar", fee=f, **common)["daily"], RF)
-        b = performance(walk_forward(R, "maxsharpe", fee=f, **common)["daily"], RF)
+        out_a = walk_forward(R, "minvar", fee=f, **common)
+        out_b = walk_forward(R, "maxsharpe", fee=f, **common)
+        a = performance(out_a["daily"], RF)
+        b = performance(out_b["daily"], RF)
+        fee_sensitivity[f"{f*1e4:.0f}bp"] = {
+            "minvar_ann_return": float(a["ann_return"]),
+            "maxsharpe_ann_return": float(b["ann_return"]),
+            "maxsharpe_turnover": float(out_b["avg_turnover"]),
+        }
         print("{:<9}{:>13.2%}{:>12.2f}{:>13.2%}{:>12.2f}".format(
             f"{f*1e4:.0f}bp", a["ann_return"], a["sharpe"], b["ann_return"], b["sharpe"]))
 
     print("\n换手惩罚系数 γ 扫描（全区间口径，含成本；标 * 的是验证集选中值）")
     print("{:<9}{:>12}{:>10}{:>12}{:>12}".format("γ", "年化收益", "夏普", "平均换手", "最大回撤"))
+    gamma_scan_endpoints = {}
     for g in (0.0, 0.0005, 0.001, 0.002, 0.005, 0.01, 0.02):
         if g == 0:
             out = walk_forward(R, "minvar", fee=args.fee, **common)
         else:
             out = walk_forward(R, "minvar_pen", fee=args.fee, turnover_gamma=g, **common)
         p = performance(out["daily"], RF)
+        if g in (0.0, 0.02):
+            gamma_scan_endpoints[f"g{g:g}"] = {
+                "avg_turnover": float(out["avg_turnover"]),
+                "ann_return": float(p["ann_return"]),
+                "mdd": float(p["mdd"]),
+            }
         mark = " *" if abs(g - best_gamma) < 1e-12 else ""
         print("{:<9}{:>12.2%}{:>10.2f}{:>12.1%}{:>12.2%}{}".format(
             f"{g:g}", p["ann_return"], p["sharpe"], out["avg_turnover"], p["mdd"], mark))
@@ -342,8 +357,16 @@ def main():
     # ---------- 一页纸演示材料（真实数据才出） ----------
     if tag == "real" and "沪深300买入持有" in results:
         from onepager import build_onepager
+        top_avg = [
+            {"label": lbl, "weight": float(w)}
+            for lbl, w in sorted(zip(labels, avg_w), key=lambda x: -x[1])[:3]
+        ]
         meta = {"rebalance": rebalance, "window": window, "fee": args.fee,
-                "gamma": best_gamma, "delta": best_delta, "ms_pair_p": ms_pair_p}
+                "gamma": best_gamma, "delta": best_delta, "ms_pair_p": ms_pair_p,
+                "w_max": w_max, "span": span, "n_trading_days": len(returns),
+                "n_assets": n, "avg_weights": top_avg,
+                "fee_sensitivity": fee_sensitivity,
+                "gamma_scan_endpoints": gamma_scan_endpoints}
         n_days = len(next(iter(results.values()))["equity"])
         dates = returns.index[window:window + n_days]
         build_onepager(results, curves, meta,
