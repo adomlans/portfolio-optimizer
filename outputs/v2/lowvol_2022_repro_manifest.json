@@ -1,0 +1,127 @@
+{
+ "purpose": "v2.0 溯源修复：低波诊断自包含重生成 + 与已发布版逐行比对（REVISION_LOG §8.24）",
+ "generated_at": "2026-12-27T13:15:20+08:00",
+ "inputs": {
+  "run_dir": ".tmp\\v12probe\\run2022",
+  "holdings_csv": {
+   "sha256": "d9302d2370a7e7d09fcaaac0e2878ca09f238a9f1fca3685f5db582b1206c269"
+  },
+  "universe_csv": {
+   "sha256": "46e1e04d7ee00dec2a724ca2593b670ffc3f382957c9c83a0be93e807d1117f5"
+  },
+  "industry_map": {
+   "path": "data/industry_map.csv",
+   "sha256": "cf780b831984d769413d7c2208793dca365f21e40e5396a253500ca20e362dd1"
+  },
+  "calendar_ref": "data/prices/hfq/600519.csv.gz"
+ },
+ "grid": {
+  "start": "2022-01-04",
+  "warmup": 250,
+  "step": 21,
+  "max_assets": 300,
+  "n_decisions": 58,
+  "first": "2022-01-10",
+  "last": "2026-12-18"
+ },
+ "convention": {
+  "universe": "决策日 d（执行日 e 的前一交易日）PIT 成员且 close[d] 非空，排序后取前 max_assets——与 backtest_ext.py 主循环同源，不读 universe.csv",
+  "vol": "决策日收盘前 251 个 close，pct_change(fill_method=None).std() × √252",
+  "pick": "桶内 >=5 只，k = max(1, int(0.20×桶数))，取 vol 最低；跨桶等权合并",
+  "return": "close(退出日 d+step) / open(执行日 e) − 1",
+  "r_p": "holdings.csv 的 w 按行归一后加权（唯一依赖持仓的量）",
+  "exit": "d + step 超出日历末端 -> 显式跳过并登记，不 clamp、不沿用旧值"
+ },
+ "skipped_rows": [
+  {
+   "exec_date": "2026-12-21",
+   "dec_date": "2026-12-18",
+   "reason": "d+21 超出日历末端（2026-12-21），显式跳过"
+  }
+ ],
+ "universe_vs_csv": {
+  "mismatch_periods": 0,
+  "detail": []
+ },
+ "compare": {
+  "published": "outputs/v2/lowvol_2022.csv",
+  "rows_compared": 58,
+  "stats": {
+   "r_p": {
+    "n": 57,
+    "max_abs_diff": 3.02431941850978e-08,
+    "exact_equal_rows": 0,
+    "within_tol_rows": 55
+   },
+   "r_ew": {
+    "n": 57,
+    "max_abs_diff": 3.860790021015248e-09,
+    "exact_equal_rows": 0,
+    "within_tol_rows": 57
+   },
+   "r_lowvol": {
+    "n": 57,
+    "max_abs_diff": 3.80729978100014e-09,
+    "exact_equal_rows": 0,
+    "within_tol_rows": 57
+   },
+   "excess": {
+    "n": 57,
+    "max_abs_diff": 3.038240416197713e-08,
+    "exact_equal_rows": 0,
+    "within_tol_rows": 55
+   },
+   "lv_excess": {
+    "n": 57,
+    "max_abs_diff": 4.5736706782983916e-10,
+    "exact_equal_rows": 0,
+    "within_tol_rows": 57
+   },
+   "vol_p": {
+    "n": 57,
+    "max_abs_diff": 2.7292970300463182e-08,
+    "exact_equal_rows": 0,
+    "within_tol_rows": 41
+   },
+   "vol_ew": {
+    "n": 57,
+    "max_abs_diff": 4.989087809548209e-09,
+    "exact_equal_rows": 0,
+    "within_tol_rows": 57
+   },
+   "n_sel": {
+    "n": 57,
+    "max_abs_diff": 0.0,
+    "exact_equal_rows": 57,
+    "within_tol_rows": 57
+   }
+  },
+  "acceptance_pass": true,
+  "failures": []
+ },
+ "regression": {
+  "n": 57,
+  "slope": 1.0124972544905009,
+  "intercept_pp": -0.16076211616234873,
+  "r2": 0.850746537751483,
+  "lv_excess_ann_pp": 5.4047263727893675,
+  "excess_ann_pp": 3.5431252197734553,
+  "resid_ann_pp": -1.9291453939481846
+ },
+ "regression_published": {
+  "n": 58,
+  "slope": 1.0127462628990789,
+  "intercept_pp": -0.16414445341186978,
+  "r2": 0.8508713144082737,
+  "lv_excess_ann_pp": 5.265594036413793,
+  "excess_ann_pp": 3.3629772413793098,
+  "resid_ann_pp": -1.9697334409424374
+ },
+ "regression_note": "PAPER §9.1 的 1.013 / 0.851 / +5.27pp / −1.97pp 系 58 行口径；新产物少末行（d+21 超日历），57 行口径差 0.1pp 量级，不构成不一致",
+ "paper_reference": {
+  "slope": 1.013,
+  "r2": 0.851,
+  "lv_excess_ann_pp": 5.27,
+  "resid_ann_pp": -1.97
+ }
+}

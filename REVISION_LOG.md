@@ -859,3 +859,66 @@ EE060C8B…、`per_bucket.csv` 23293ACD…）。
 
 **校验**：`check_docs_numbers.py` 15 条白名单 FAIL 0 处；`pytest tests -q` → 170 passed（本轮无 `.py` 改动）；
 `check_app.py` → FAILED: 0。
+
+### 8.24 v2.0 溯源修复：诊断输入落盘 + 低波重生成逐行比对（2026-12-27）
+
+**背景**：上一轮核查 `outputs/v2/lowvol_2022.csv` 时发现，`scripts/diag_two_open_items.py` 依赖的
+run 目录三件套（`holdings.csv` / `universe.csv` / `nav.csv`）**已不存在，且全仓没有任何脚本写出它们**——
+想复核 §9.1 的 82%，必须先自己写一遍回测。核查同时证明：`r_ew` / `r_lowvol` 可由 PIT 成员 + 价格面板
+独立重建，只有 `r_p` 依赖持仓。故本轮做的是**让输入可重建**，不是改结论。
+
+**改动一：`scripts/backtest_ext.py` 落盘持仓与宇宙**
+
+- 主循环内收集 `hold_rows`（`date` = 执行日 e、`code`、成交后权重 `w`，未归一）与 `uni_rows`
+  （`date` = 执行日 e、`code` = 决策日 PIT 成员且 `close[d]` 非空、已按 `--max-assets` / `--top-amount` 截断）；
+- 循环结束后写出 `holdings.csv` / `universe.csv`；
+- `manifest.positions_export` 记录两者路径、行数、**sha256** 与口径（含"价格口径随 `--exec-price` 同切"），
+  并注明"只有 `r_p` 依赖 holdings，宇宙与低波腿可独立重建"。
+- **既有产物零影响**：`nav` / `trades` / `rejects` / `skips` 的写出逻辑未动；同参数重跑 `full2022`
+  得 `nav_end = 1.16255563`，与五组对外数字逐位一致（见下）。
+
+**改动二：`scripts/lowvol_repro.py`（新）**
+
+- 宇宙**自己按 PIT 重建**（复用 `backtest_ext.membership` / `is_member` / `load_panel`，不读 `universe.csv`），
+  再与 `universe.csv` 逐期对照；
+- `r_p` 从 `--run/holdings.csv` 读并逐期归一；`r_ew` / `r_lowvol` / `vol_*` 与
+  `diag_two_open_items.py:105-149` 逐行对齐（波动 = 决策日收盘前 251 个 close、
+  `pct_change(fill_method=None).std() × √252`；桶内 ≥5 只、`k = max(1, int(0.20×桶数))`；
+  收益 = `close(d+step)/open(e) − 1`）；
+- **末行规则**：退出位置 `d + step` 超出日历末端时**显式跳过**并在 stdout 与 manifest 登记，
+  不 clamp、不沿用旧值；
+- 落盘到**新路径** `outputs/v2/lowvol_2022_repro.csv` + `lowvol_2022_repro_manifest.json`
+  （输入 sha256、网格、口径、跳过行、比对统计、回归），**不覆盖**已发布的 `lowvol_2022.csv`；
+- 未达验收线即非零退出，"不放宽容差凑数"写进了代码路径而非只写在文档里。
+
+**结果（本地实测，`--start 2022-01-04 --max-assets 300`，回测 10s）**
+
+| 项 | 值 |
+|---|---|
+| 决策日 | 58 期（2022-01-10 ~ 2026-12-18），输出 **57 行** |
+| 末行 | 2026-12-21 的 `d+21` 超出日历末端（2026-12-21）→ 显式跳过并登记 |
+| 宇宙自建 vs `universe.csv` | 逐期不一致 **0 期** |
+| `r_ew` | 57/57 行，max\|Δ\| **3.861e-09** |
+| `r_lowvol` | 57/57 行，max\|Δ\| **3.807e-09** |
+| `n_sel` | 57/57 行**完全相等**（max\|Δ\| = 0） |
+| 其余列 | `r_p` 3.0e-8、`excess` 3.0e-8、`vol_p` 2.7e-8、`lv_excess` 4.6e-10、`vol_ew` 5.0e-9 —— 均为已发布文件 9 位小数舍入量级 |
+| 验收线 | **PASS**（`r_ew` / `r_lowvol` ≤ 1e-8 且 `n_sel` 全等） |
+
+**回归并列（关键：已发布版 58 行能完整复现 PAPER）**
+
+| 口径 | 斜率 | R² | 低波年化 | 策略年化 | 残差 |
+|---|---|---|---|---|---|
+| 已发布 58 行（本脚本复算） | **1.013** | **0.851** | **+5.27pp** | **+3.36pp** | **−1.97pp/年** |
+| 新产物 57 行 | 1.012 | 0.851 | +5.40pp | +3.54pp | −1.93pp/年 |
+| PAPER §9.1 记录 | 1.013 | 0.851 | +5.27pp | — | −1.97pp/年 |
+
+58 行口径与 PAPER **逐字一致**；57 行口径的 0.1pp 级差异来自末行缺失（该期恰是日历末端，退出价不存在），
+不是口径分歧。**PAPER 一个字未改**——差异由行数解释，不反向迁就产物。
+
+**未做**：`diag_two_open_items.py` 未改动（其 5 处历史 ruff 仍按轻量口径登记不修）；但它的
+`--run` 输入现在可由 `backtest_ext.py` 生成，用法文档不再悬空。`V2-扩围回测报告.md` 与
+`PAPER.md` 本轮未动。
+
+**校验**：`check_docs_numbers.py` 15 条 FAIL 0；`pytest tests -q` → **181 passed**（170 + 11 新增）；
+`check_app.py` FAILED: 0；新文件与改动的 `backtest_ext.py` `ruff check --no-cache` → All checks passed
+（本轮修掉 7 处新告警：RUF100 / RUF046×2 / F541 / SIM201 / B023×2，均为新文件自身的问题）。

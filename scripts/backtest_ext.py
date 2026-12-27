@@ -425,6 +425,9 @@ def main() -> int:
         print(f"[TOP-AMOUNT] 稳健性口径：每期取 trailing {a.warmup} 日均成交额前 {a.top_amount} 只")
 
     nav, nav_eq, nav_rows, trade_rows, reject_rows = 1.0, 1.0, [], [], []
+    # v2.0 溯源修复：把「持仓 / 宇宙」落盘，使 scripts/lowvol_repro.py 等诊断不必再依赖
+    # 一段已不存在的 run 目录。口径见 manifest.positions_export。
+    hold_rows, uni_rows = [], []
     skips = []
     skip_cols = ["date", "n_assets", "n_obs", "need_obs", "reason"]
     w = {}
@@ -610,6 +613,13 @@ def main() -> int:
                          "cash_w": round(cash_w, 6), "turnover": round(buy_n + sell_n, 6),
                          "cost": round(cost, 6), "solver": solver,
                          "ind_dev": round(ind_dev, 6), "ind_slack": round(slack_used, 6)})
+        # 落盘口径：date = 执行日 e（不是决策日 d、也不是退出日 d_next）。
+        # w 为该期成交后的实际权重（未归一，sum ≈ 1 − cash_w），诊断侧自行按行归一再算组合收益。
+        for c, wi in w.items():
+            hold_rows.append({"date": e.date(), "code": c, "w": round(float(wi), 10)})
+        # 宇宙 = 决策日 PIT 成员且 close[d] 非空，已按 --max-assets / --top-amount 截断后的那份
+        for c in uni:
+            uni_rows.append({"date": e.date(), "code": c})
 
     nav_df = pd.DataFrame(nav_rows)
     if nav_df.empty:
@@ -621,6 +631,10 @@ def main() -> int:
     pd.DataFrame(trade_rows).to_csv(out / "trades.csv", index=False, lineterminator="\n")
     pd.DataFrame(reject_rows).to_csv(out / "rejects.csv", index=False, lineterminator="\n")
     pd.DataFrame(skips, columns=skip_cols).to_csv(out / "skips.csv", index=False, lineterminator="\n")
+    pd.DataFrame(hold_rows, columns=["date", "code", "w"]).to_csv(
+        out / "holdings.csv", index=False, lineterminator="\n")
+    pd.DataFrame(uni_rows, columns=["date", "code"]).to_csv(
+        out / "universe.csv", index=False, lineterminator="\n")
 
     # 收盘口径硬断言：拒单不得来自「纯 open_lock」行。已按 clause 过滤，出现即说明
     # 过滤或 joined 口径被破坏（且这类拒单方向是低估收益，属不可默默接受的偏差）。
@@ -676,6 +690,24 @@ def main() -> int:
                     "NOTE": "样本不足的期不建仓、净值沿用；显式记录，禁止静默跳过"},
         "nav_start": float(nav_df.nav.iloc[0]) if len(nav_df) else None,
         "nav_end": float(nav_df.nav.iloc[-1]) if len(nav_df) else None,
+        # v2.0 溯源修复：持仓与宇宙落盘，供 scripts/lowvol_repro.py 等诊断重建输入。
+        # 这两个文件是"诊断的输入"，不是"新结论"——改口径须同步改本块，禁止只改文件不改记录。
+        "positions_export": {
+            "holdings_csv": {
+                "path": "holdings.csv", "rows": len(hold_rows),
+                "sha256": sha256(out / "holdings.csv"),
+                "convention": "date = 执行日 e；code / w = 该期成交后权重（未归一，sum ≈ 1 − cash_w）；"
+                              "价格口径随 --exec-price 同切",
+            },
+            "universe_csv": {
+                "path": "universe.csv", "rows": len(uni_rows),
+                "sha256": sha256(out / "universe.csv"),
+                "convention": "date = 执行日 e；code = 决策日（e 的前一交易日）PIT 成员且 close[d] 非空，"
+                              "已按 --max-assets / --top-amount 截断",
+            },
+            "NOTE": "宇宙与低波腿可由 PIT + 价格面板独立重建（见 REVISION_LOG §8.24）；"
+                    "只有 r_p 依赖 holdings.csv，故本文件是唯一不可省的那件。",
+        },
     }
     with (out / "manifest.json").open("w", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
