@@ -922,3 +922,25 @@ run 目录三件套（`holdings.csv` / `universe.csv` / `nav.csv`）**已不存�
 **校验**：`check_docs_numbers.py` 15 条 FAIL 0；`pytest tests -q` → **181 passed**（170 + 11 新增）；
 `check_app.py` FAILED: 0；新文件与改动的 `backtest_ext.py` `ruff check --no-cache` → All checks passed
 （本轮修掉 7 处新告警：RUF100 / RUF046×2 / F541 / SIM201 / B023×2，均为新文件自身的问题）。
+
+### 8.25 测试计数同步至 181（2026-12-27）
+
+§8.24 新增 11 例后，本机 `pytest tests -q` 由 170 → **181 passed**；fresh clone（`git clone --depth 1` 到
+临时目录、无 `data/prices`）实测 **180 passed, 1 skipped**——实测值，非推算。
+
+六个现行文档共 19 处同步（口径同 §8.22：按数字扫、不按短语扫）：
+
+| 文件 | 处数 | 改动 |
+|---|---|---|
+| `README.md` | 6 | `170 个用例` / `170 个 pytest 用例` / `170 passed` ×2 → 181；`:644` 路线图「154（当时基线）」不动 |
+| `REVIEWER.md` | 4 | `170 项` → 181 项；期望值与 fresh clone 对照句 → 181 / 180 |
+| `PAPER.md` | 3 | 摘要 / §3 / §13 复现命令 → 181 |
+| `DATA.md` | 2 | 基线段 → 181 并追加「181 再加 lowvol 溯源修复 11 例」；运行命令表 |
+| `00-先读我.md` | 2 | 两处 → 181 |
+| `V2-扩围回测报告.md` | 1 | 复现命令段 → 181 |
+
+`RELEASE_NOTES.md` 的「v1.1.2 之后」节追加 `d27a776` 与本提交登记（tag 仍不前移）。
+`REVISION_LOG §8.21/§8.22`、`RELEASE_NOTES` 的 `bdb7515` 描述等历史叙述中的 170 一律保留。
+
+**校验**：`check_docs_numbers.py` 15 条 FAIL 0 处；`pytest tests -q` → 181 passed；
+`check_app.py` → FAILED: 0；`ruff check --no-cache`（本轮改动文件）→ All checks passed。

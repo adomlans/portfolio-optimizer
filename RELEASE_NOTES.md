@@ -81,9 +81,17 @@
   MDE_block **1.2373%**。
 - **`bdb7515`** `docs: 测试计数同步 154 -> 170`：六个现行文档共 19 处计数与 fresh clone 对照句同步
   （干净检出实测 169 passed, 1 skipped）。
-- **本提交** `docs:` B 结果订正与 PAPER 处置：`REVISION_LOG` §8.21 三处记录订正 + §8.23；
+- **`5f354a2`** `docs:` B 结果订正与 PAPER 处置：`REVISION_LOG` §8.21 三处记录订正 + §8.23；
   `PAPER.md` §9.2 新增第 10 行、§9.1 两处加"同期拟合、未通过预注册检验"限定；`README.md` 的
   82% 句改为"已跑、三项全 FAIL"。
+- **`d27a776`** `feat(v2.0): 诊断输入落盘 + 低波重生成逐行比对（溯源修复）`：`scripts/backtest_ext.py`
+  增写 `holdings.csv` / `universe.csv` 与 manifest `positions_export` 块；新增
+  `scripts/lowvol_repro.py` + `tests/test_lowvol_repro.py`（11 例）与
+  `outputs/v2/lowvol_2022_repro.csv`。57 行重生成，`r_ew` / `r_lowvol` 与已发布版 max|Δ| ≤ 3.9e-09、
+  `n_sel` 57/57 全等；已发布 58 行复算斜率 1.013 / R² 0.851 / 低波 +5.27pp 与 `PAPER.md` §9.1 逐字一致。
+  `PAPER.md` 与已发布产物零改动。
+- **紧随其后** `docs: 测试计数同步 170 -> 181`：六个现行文档计数与 fresh clone 对照句同步
+  （干净检出实测 **180 passed, 1 skipped**）。
 
 **结论一句话**：低波溢价预注册检验三项判据全 FAIL（P1 CI 含 0 且低于 MDE、P2 同号桶 7/10、
 P3 负对照反号），按 §6 第 4 行**结案为负结果**；五组对外数字与本版之前逐位相同，无任何口径改动。
