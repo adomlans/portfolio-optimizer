@@ -803,3 +803,22 @@ EE060C8B…、`per_bucket.csv` 23293ACD…）。
 **四校验原文**：`check_docs_numbers.py` → 15 条白名单 FAIL 0 处；`pytest tests -q` → **170 passed**（154 + 16
 新增）；`check_app.py` → FAILED: 0；新文件 `ruff check --no-cache` → **All checks passed**（本轮修掉 7 处新
 告警：RUF100/RUF046×2/RUF059×2/RUF007×2，未触碰既有 274 处存量）。
+
+### 8.22 测试计数同步至 170（2026-12-27）
+
+§8.21 新增 16 例后，本机 `pytest tests -q` 由 154 → **170 passed**；干净检出（`git worktree` 检出 `HEAD`，
+无 `data/prices`）实测 **169 passed, 1 skipped**——不是推算。
+
+| 文档 | 处数 | 内容 |
+|---|---|---|
+| `README.md` | 7 | `154 个用例` / `154 个 pytest 用例` / `154 passed` → 170；`:644` 路线图那处保留 154 并加「（当时基线）」 |
+| `REVIEWER.md` | 4 | `154 项` → 170 项；期望值与 fresh clone 对照句 → 170 / 169 |
+| `PAPER.md` | 3 | 引用行、正文"统计纪律的工程实现"、附录命令注释 |
+| `DATA.md` | 2 | 基线段 154 → 170，并追加「170 加 B 低波溢价预注册检验 16 例，不依赖 `data/prices`，CI 亦跑」；运行命令表 |
+| `00-先读我.md` | 2 | 命令注释与卖点句 |
+| `V2-扩围回测报告.md` | 1 | 附录复现命令注释 |
+
+**刻意不改**：`REVISION_LOG` 自身历史段（记录当时的数）、`RELEASE_NOTES.md:68`（v1.1.2 发布时快照）、
+`data/README.md:507`（`ratio 154.032285` 是行情比值，不是计数）。
+
+**校验**：`check_docs_numbers.py` 15 条白名单 FAIL 0 处；`pytest tests -q` → 170 passed；`check_app.py` → FAILED: 0。
