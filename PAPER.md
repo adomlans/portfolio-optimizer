@@ -725,12 +725,12 @@ V1 的 8 只 ETF 结论之外，阶段 18 在沪深 300 个股池（549 个 PIT 
 ## 参考文献
 
 1. Markowitz, H. (1952). Portfolio Selection. *The Journal of Finance*, 7(1), 77–91.
-2. Michaud, R. O. (1989). The Markowitz Optimization Enigma: Is 'Optimized' Optimal?
+2. Michaud, R. O. (1989). The Markowitz Optimization Enigma: Is ‘Optimized’ Optimal?
    *Financial Analysts Journal*, 45(1), 31–42. DOI: 10.2469/faj.v45.n1.31.
 3. Michaud, R. O. (1998). *Efficient Asset Management: A Practical Guide to Stock
    Portfolio Optimization and Asset Allocation*. Boston: Harvard Business School Press.
 4. DeMiguel, V., Garlappi, L., & Uppal, R. (2009). Optimal versus Naive
-   Diversification: How Inefficient Is the 1/N Portfolio Strategy? *The Review of
+   Diversification: How Inefficient is the 1/N Portfolio Strategy? *The Review of
    Financial Studies*, 22(5), 1915–1953.
 5. Ledoit, O., & Wolf, M. (2004). A well-conditioned estimator for large-dimensional
    covariance matrices. *Journal of Multivariate Analysis*, 88(2), 365–411.
@@ -741,17 +741,24 @@ V1 的 8 只 ETF 结论之外，阶段 18 在沪深 300 个股池（549 个 PIT 
 8. Lo, A. W. (2002). The Statistics of Sharpe Ratios. *Financial Analysts Journal*,
    58(4), 36–52.
 9. Bailey, D. H., & López de Prado, M. (2014). The Deflated Sharpe Ratio: Correcting
-   for Selection Bias, Backtest Overfitting and Non-Normality. *The Journal of
+   for Selection Bias, Backtest Overfitting, and Non-Normality. *The Journal of
    Portfolio Management*, 40(5), 94–107.
 10. Bailey, D. H., Borwein, J., López de Prado, M., & Zhu, Q. J. (2017). The
     Probability of Backtest Overfitting. *Journal of Computational Finance*, 20(4),
-    39–70.
+    39–69.
 
-> **核对注记（投稿前必做）**：以上卷期页码按学界常见版本给出，尚未逐条核对原件。
-> 唯一已核到原件级信息的是 Michaud（1989）：*Financial Analysts Journal* 45(1), 31–42,
-> DOI 10.2469/faj.v45.n1.31——"优化器会最大化输入误差的影响"这句原始表述出自该文
-> （Michaud 1998 专著是它的展开版），因此本文两处并引（1989; 1998），
-> 不再以"书目未核实"为由回避早期文献。
+> **核对注记（2026-12-28 逐条核验）**：以下 10 条已逐条核对到出版社条目页或期刊存档，
+> 作者拼写与顺序、年份、题名、出处、卷期页均一致；仅三处按官方页面订正：
+> 第 10 条页码 39–70 → **39–69**（Risk.net 条目页；该期为 20(4) 2017 年 4 月号，
+> 首发表 2016-09-19，本文按期号年记 2017）；第 9 条题名补官方逗号
+> "Backtest Overfitting, and Non-Normality"；第 4 条题名 "Is" → "is"（句内小写）。
+> 证据来源：第 1、6 条 Wiley Online Library 条目页；第 2、8 条 Taylor & Francis 条目页；
+> 第 3 条初版 PDF 版权页（Harvard Business School Press, Boston, 1998, ISBN 0-87584-743-9）
+> 与 *The Review of Financial Studies* 14(3) 书评页；第 4 条 Oxford Academic 条目页；
+> 第 5 条 ACM Digital Library 卷期目录页；第 7 条作者主页 Elsevier 版 PDF 首页与
+> EconPapers 卷期页；第 9 条 Portfolio Management Research 条目页。
+> Michaud（1989）"优化器会最大化输入误差的影响"这句原始表述出自该文（1998 专著是它的
+> 展开版），因此本文两处并引（1989; 1998），不以"书目未核实"为由回避早期文献。
 > 本文未实现 DSR 与 PBO（文献 9、10 仅作方法定位），若未来出现任何通过预注册判据
 > 的信号，二者为前置条件。
 

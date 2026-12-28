@@ -1310,6 +1310,47 @@ N=50 → **0/81**（裁 A 后口径：第 1 条 `50 × 2% = 100%` 先判死；�
 **红线遵守**：本轮不改任何数字（四组对外数字、B 结果、A′ 18.98%、Σ 上界 0.979796 全部照原文），
 不动 `outputs/`，不动 tag（`v1.1.2^{}` = `515d02f`），不跑回测。
 
-**校验**：`git diff --stat` 仅 `PAPER.md` / `README.md` / 本文件；`check_docs_numbers.py` 15 条 FAIL 0；
+**校验**：`git diff --stat` 仅 `PAPER.md` / `README.md` / `REVIEWER.md` / 本文件；`check_docs_numbers.py` 15 条 FAIL 0；
 `pytest -q` → **192 passed**（本机，计数不变）；`check_app.py` FAILED: 0；残留自查：「九条」「其后两个 commit」
 「代码与 `outputs/` 一个字节未动」在现行文档 0 处，§9.2 第 11 行的 80/81、0.979796、75/81、0/81、CANCELLED 全部就位。
+
+### 8.36 参考文献逐条核验（A5）：10 条全部核对到出版社条目页（2026-12-28）
+
+依据 `参考文献核验清单-A5-2026-12-28.md`。**纯书目：零代码、零数字、零正文论断改动；
+DSR/PBO 仍不实现（文献 9、10 仅作方法定位）**。
+
+**十条状态（全部 `已核对原文`，证据为出版社条目页或期刊存档，非 Crossref 二手源）**
+
+| # | 条目 | 核对结论 | 证据源 |
+|---|---|---|---|
+| 1 | Markowitz (1952) | 一致：*The Journal of Finance* 7(1), 77–91 | Wiley Online Library 条目页 |
+| 2 | Michaud (1989) | 一致：*Financial Analysts Journal* 45(1), 31–42, DOI 10.2469/faj.v45.n1.31 | Taylor & Francis 条目页（复核基线，无问题） |
+| 3 | Michaud (1998) | 一致：Boston: Harvard Business School Press, 1998, ISBN 0-87584-743-9 | 初版 PDF 版权页 + *RFS* 14(3) 书评页 |
+| 4 | DeMiguel et al. (2009) | 卷期页一致：22(5), 1915–1953；题名官方 "Is" 为句内小写 | Oxford Academic 条目页 |
+| 5 | Ledoit & Wolf (2004) | 一致：*Journal of Multivariate Analysis* 88(2), 365–411 | ACM Digital Library 卷期目录页 |
+| 6 | Jobson & Korkie (1981) | 一致：*The Journal of Finance* 36(4), 889–908 | Wiley Online Library 条目页 |
+| 7 | Ledoit & Wolf (2008) | 一致：*Journal of Empirical Finance* 15(5), 850–859 | 作者主页 Elsevier 版 PDF 首页 + EconPapers 卷期页 |
+| 8 | Lo (2002) | 一致：*Financial Analysts Journal* 58(4), 36–52 | Taylor & Francis 条目页 |
+| 9 | Bailey & López de Prado (2014) | 卷期页一致：*The Journal of Portfolio Management* 40(5), 94–107；题名官方带 Oxford comma | Portfolio Management Research 条目页 |
+| 10 | Bailey et al. (2017) | **页码订正**：39–70 → **39–69**；期刊 20(4) 为 2017 年 4 月号（首发表 2016-09-19，按期号年记 2017） | Risk.net 条目页 |
+
+**四处改动**
+
+| 位置 | 内容 | 性质 |
+|---|---|---|
+| `PAPER.md` 文献 10 | `39–70` → `39–69` | 事实订正 |
+| `PAPER.md` 文献 9 | `Backtest Overfitting and Non-Normality` → `Backtest Overfitting, and Non-Normality` | 题名与官方一致（逗号） |
+| `PAPER.md` 文献 4 | `How Inefficient Is the` → `How Inefficient is the` | 题名与官方一致（句内小写） |
+| `PAPER.md` 文献 2 | 直引号 `'Optimized'` → 弯引号 `‘Optimized’` | 格式统一，不改字词 |
+
+**核对注记整段改写**：由"以上卷期页码按学界常见版本给出，尚未逐条核对原件"改为逐条状态汇总
+（10 条全部核对到出版社/期刊存档、三处订正清单、逐条证据来源），Michaud 两处并引的理由与
+DSR/PBO 未实现的声明原样保留。
+
+**一处清单提示不成立（如实登记）**：清单「特别提示」称第 5、7 条 Ledoit & Wolf 两篇题名大小写风格
+现行不一致（首字母大写 vs 句首大写）。实测 `PAPER.md` 原文两条**均为句首大写**
+（`A well-conditioned estimator…` / `Robust performance hypothesis testing…`），与两篇官方标题一致，
+本就不存在不一致，故未改任何大小写。清单该提示作废。
+
+**校验**：`git diff --stat` 仅 `PAPER.md` 与本文件；`check_docs_numbers.py` FAIL 0；
+`pytest -q` → **192 passed**（计数不变）；`check_app.py` FAILED: 0；`git diff outputs/` 为空。
