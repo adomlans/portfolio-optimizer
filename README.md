@@ -124,15 +124,21 @@
 
    该流程会先做 `check_setup` 可行性校验，再走前回测并出图。
 
-4. 统一入口自检（Windows PowerShell，依据：`README.md` 第 41 行，
-   `scripts/repro.ps1` 的任务集含 `check-all`）：
+4. 统一入口自检（跨平台，Linux / macOS / Windows 通用；
+   依据：`scripts/repro.py` 与 `scripts/repro.ps1` 命令一一对应）：
+
+   ```text
+   python -X utf8 scripts/repro.py check-all
+   ```
+
+   Windows 上也可走 PowerShell 便利封装（等价，同一批命令）：
 
    ```text
    pwsh -File scripts\repro.ps1 check-all
    ```
 
    任一步失败即以非 0 退出，不会"报个警告继续跑"
-   （见 `scripts/repro.ps1` 文件头说明）。
+   （见两个入口的文件头说明）。
 
 可选（需本地行情缓存，依据：`src/data_real.py` 的
 `load_real_prices`——缓存存在且不带刷新时直接读
@@ -214,13 +220,15 @@ p 值不写校正状态，多重检验下不可比；MDE 缺失时，
 **快速开始**：
 ```text
 pip install -r requirements.txt
-python -m pytest tests -q        # 192 个用例
+python -m pytest tests -q        # 258 个用例
 streamlit run app.py             # 交互演示
-pwsh -File scripts\repro.ps1 check-all   # 统一入口：测试 + 页面自检（等价于 CI）
+python -X utf8 scripts/repro.py check-all   # 统一入口（跨平台）：测试 + 页面自检 + 文档数字（等价于 CI）
+pwsh -File scripts\repro.ps1 check-all      # Windows 便利封装，同一批命令
 ```
 
-本机（Windows）Bash 不可用，故不引入 Makefile；常用动作统一走 `scripts/repro.ps1`
-（`test` / `check-app` / `check-all` / `check-data` / `reproduce` / `v2-tables`）。
+统一入口是全平台的：`scripts/repro.py` 只依赖 Python，Linux / macOS / Windows 的
+`test` / `check-app` / `check-docs` / `check-all` / `check-data` / `reproduce` / `v2-tables`
+一一对应 `scripts/repro.ps1`；两个入口跑的是同一批命令，任一步失败即非 0 退出。
 
 本项目分两层：V1（论文与 8-ETF 主回测）作者主导、AI 辅助；V2（个股池数据层）预注册 + AI 双 agent
 工作流，详见 `00-先读我.md`。
@@ -320,12 +328,13 @@ python main.py --source real                        # γ 与 δ 全自动选
 python main.py --source real --fee 0.002            # 改费率
 python main.py --source real --gamma 0.005          # 手动指定 γ（默认 auto）
 streamlit run app.py                                # 交互演示（localhost:8501）
-python -m pytest tests -q                           # 跑测试（192 个用例）
+python -m pytest tests -q                           # 跑测试（258 个用例）
 python scripts/check_app.py                         # 页面回归（10 组策略×数据源 + V2 页）
 python scripts/stress_test.py                       # 压力测试（指数口径；首次加 --refresh 拉行情）
 ```
 
-Windows 下推荐用统一入口（避免记命令）：`pwsh -File scripts\repro.ps1 check-all`。
+推荐用统一入口（避免记命令，全平台通用）：`python -X utf8 scripts/repro.py check-all`；
+Windows 亦可 `pwsh -File scripts\repro.ps1 check-all`。
 CI（`.github/workflows/ci.yml`）跑的就是 `pytest -q` + `check_app.py`，与 `check-all` 等价。
 
 ## 交互演示（app.py）
