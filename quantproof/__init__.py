@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 from .backtest import BacktestRun, run_backtest
+from .compare import MethodBench, run_methods
 from .constraints import ConstraintSet
 from .errors import (
     DataError,
@@ -31,13 +32,15 @@ from .errors import (
     SpecError,
 )
 from .estimate import Estimate, Estimator
+from .methods import DEFAULT_METHODS, resolve_methods, risk_contribution
 from .optimize import OptimizationResult, solve
 from .report import EvidenceReport, build_report
 from .spec import OBJECTIVES, TRADING_DAYS, BacktestSpec
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
+    "DEFAULT_METHODS",
     "OBJECTIVES",
     "TRADING_DAYS",
     "BacktestRun",
@@ -49,12 +52,16 @@ __all__ = [
     "EvidenceReport",
     "FallbackUsed",
     "InfeasibleError",
+    "MethodBench",
     "OptimizationResult",
     "QuantProofError",
     "SolverFailure",
     "SpecError",
     "__version__",
     "build_report",
+    "resolve_methods",
+    "risk_contribution",
     "run_backtest",
+    "run_methods",
     "solve",
 ]
