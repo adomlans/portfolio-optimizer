@@ -19,6 +19,16 @@
 - ``allow_fallback=False``（默认）→ 立刻抛，附带日期与原因，回测不产出一半结果
 - ``allow_fallback=True``        → 退回等权、记入 ``failures``，并由报告披露次数
 这条是整套东西的底线：**无解不能被伪装成有解。**
+
+方法替换钩子
+------------
+``decide`` 是可选参数，签名 ``(estimate, w_prev, w_bench) -> OptimizationResult``。
+默认 ``None`` 表示走 ``solve``（原行为，逐位不变）；传入自定义实现后，
+期网格、成交价、成本、漂移、失败账本、警告全部沿用本函数，**只有"怎么定权重"
+这一步被换掉**。``quantproof.methods`` 就是按这个签名提供 4 个方法的。
+
+不把方法写进 spec 的原因：spec 是"数据 + 组合 + 推断"的不可变描述，把可调用对象
+塞进去会让 fingerprint 无法序列化、让同一份 spec 变得不可重建。钩子留在调用侧。
 """
 
 from __future__ import annotations
@@ -71,8 +81,15 @@ def _equal_weight(n: int) -> np.ndarray:
     return np.full(n, 1.0 / n, dtype=float)
 
 
-def run_backtest(spec: BacktestSpec) -> BacktestRun:
-    """按规格跑一次走前回测，返回可审计的收益路径。"""
+def run_backtest(spec: BacktestSpec, decide=None) -> BacktestRun:
+    """按规格跑一次走前回测，返回可审计的收益路径。
+
+    参数
+    ----
+    spec   : 完整回测规格（会先 ``validate()``）
+    decide : 可选权重决策钩子，签名 ``(estimate, w_prev, w_bench) -> OptimizationResult``。
+             默认 ``None`` → 使用 ``solve``（与原行为逐位一致）。
+    """
     spec.validate()
     rets = spec.returns()
     bench = spec.benchmark_returns(rets)
@@ -111,7 +128,10 @@ def run_backtest(spec: BacktestSpec) -> BacktestRun:
         estimate = estimator.fit(train, delta=spec.shrinkage)
 
         try:
-            result = solve(spec, estimate, w_prev=w_prev, w_bench=w_bench)
+            if decide is None:
+                result = solve(spec, estimate, w_prev=w_prev, w_bench=w_bench)
+            else:
+                result = decide(estimate, w_prev, w_bench)
             w_new = np.asarray(result.weights, dtype=float)
             if not result.is_exact:
                 warns.append(

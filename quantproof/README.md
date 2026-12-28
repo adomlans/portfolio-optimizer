@@ -48,6 +48,42 @@ report.to_json("evidence.json")
 
 `NOT_SIGNIFICANT` 在任何情况下都不允许被写成结论——这是"先防自欺"的落地形式。
 
+## 方法族（同一台子上的 4 个方法）
+
+`quantproof.methods` 提供同签名的 4 个方法，只决定"给定 (μ, Σ) 怎么出权重"：
+
+| 方法 | 吃什么 | 干什么 | 什么时候它会输 |
+| --- | --- | --- | --- |
+| `equal_weight` | 无 | 1/n | 只要能稳定改善风险结构，任何方法都该赢它 |
+| `min_variance` | Σ | min w'Σw | 高预期收益的资产被系统性低估时 |
+| `mean_variance` | μ, Σ | max μ'w − (γ/2)·w'Σw | μ 没有预测力时（这正是论文的核心怀疑） |
+| `risk_parity` | Σ | 等风险贡献 | 风险预算本身不对时；且常与单券上限冲突 |
+
+约束与 ERC 的冲突是**故意暴露**的：先解标准 ERC，再用 `ConstraintSet` 严格校验，
+违反就抛 `InfeasibleError`——不裁剪、不投影、不"修一修继续跑"。
+"ERC 在本池约束下不可行"是结论，不是故障。
+
+## 多方法统一基准
+
+```python
+from quantproof import BacktestSpec, run_methods
+
+spec = BacktestSpec(prices=prices, window=250, rebalance=21, fee_bps=5.0, w_max=0.02)
+bench = run_methods(spec, strict=False)   # strict=False：不可行的方法登记，不中断对比
+print(bench.to_markdown())
+bench.to_json("methods_bench.json")
+```
+
+统一掉的：期网格、估计窗口、成交价、成本、漂移、失败处置、判决规则、多重性校正
+（`n_trials` 会被自动提升为方法数，不靠调用方自觉）。
+不统一、也不该统一的：目标函数本身，以及"某个方法在本约束集下是否可行"。
+
+`strict=False` 时，不可行的方法**不产生任何收益路径**，只在 `errors` 里留一条原因，
+表格标 `infeasible`：不参与排序，只作为一条边界条件登记。
+
+`equal_weight` 同时是内置的自检探针：它相对等权基准的超额应≈0（只差漂移与成本）。
+若它被判 `PASS`，说明成本或漂移口径出了问题，而不是"等权跑赢了"。
+
 ## 错误契约（全部是 `QuantProofError` 子类）
 
 | 异常 | 什么时候 |
@@ -63,6 +99,7 @@ report.to_json("evidence.json")
 ## 边界（它不做什么）
 
 - 不做数据抓取、不做清洗、不做 PIT 名单重建（这些属于数据层）
+- 不做因子挖掘、不做择时、不做参数搜索：`methods` 是"方法族"，不是"策略库"
 - 不做换手惩罚的 γ 选择（v1 的 `tuning.py` 负责，此处只留 `w_prev` 钩子）
 - 不做前端/图表（报告输出 dict / JSON / Markdown）
 - 不替代 v1：v1 是论文与外对数字的权威来源，本包是"同一套纪律的可复用封装"

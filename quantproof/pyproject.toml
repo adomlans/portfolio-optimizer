@@ -16,7 +16,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quantproof"
-version = "0.1.0"
+version = "0.2.0"
 description = "把一次回测变成一份可审计的证据：无解即抛、差异必带区间、判决由规则算出"
 readme = "README.md"
 requires-python = ">=3.11"
