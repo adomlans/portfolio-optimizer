@@ -1,6 +1,6 @@
 # quantproof —— 把一次回测变成一份可审计的证据
 
-> 状态：阶段 1（子包骨架），`0.1.0`。自包含，不 import 本仓 `src/`，不改动 v1 任何代码。
+> 状态：`0.2.0`（阶段 1–3：对象层 + 方法族 + 对比层）。自包含，不 import 本仓 `src/`，不改动 v1 任何代码。
 
 ## 它解决什么
 
@@ -17,12 +17,13 @@
 | 这一期有没有解出来？ | `solve()` → `OptimizationResult`（或抛异常） |
 | 整条路径长什么样？ | `run_backtest()` → `BacktestRun` |
 | 这条差异能不能当结论？ | `build_report()` → `EvidenceReport` |
+| **一步拿到证据报告？** | **`run_protocol(spec)` → `EvidenceReport`** |
+| **结论有没有被偷改？** | **`protocol_checks`：登记顺序 / 规格冻结 / 报告完整性** |
 
-## 最小用法
+## 最小用法（一步）
 
 ```python
-import pandas as pd
-from quantproof import BacktestSpec, run_backtest, build_report
+from quantproof import BacktestSpec, run_protocol
 
 spec = BacktestSpec(
     prices=prices,              # DataFrame，index=DatetimeIndex，columns=代码
@@ -30,13 +31,43 @@ spec = BacktestSpec(
     objective="min_variance",   # 或 "risk_aversion" / "te_enhance"
     bootstrap=1000, block=21, seed=42, n_trials=1,
 )
-spec.validate()                 # 不合法立刻抛，不进入回测
-
-run = run_backtest(spec)        # 无解即抛，不产出半条路径
-report = build_report(run, spec)
+report = run_protocol(spec)     # 回测 + 证据报告，一次调用
 print(report.to_markdown())
 report.to_json("evidence.json")
 ```
+
+要保留中间账本（看每期解、失败原因、权重轨迹）时分两步，`run_protocol` 就是这两步的组装：
+
+```python
+from quantproof import BacktestSpec, run_backtest, build_report
+
+run = run_backtest(spec)        # 无解即抛，不产出半条路径
+report = build_report(run, spec)
+```
+
+## 协议自检（`PROTOCOL.md` 里能跑的部分）
+
+`run_protocol` 负责"算得对"，`protocol_checks` 负责"没被偷改"——三条可机检的条款：
+
+| 检查 | 条款 | 它抓什么 |
+| --- | --- | --- |
+| `check_registration_order` | 登记必须早于第一次查看结果 | 先看到好结果、再补一份"预注册" |
+| `check_spec_frozen` | 实跑规格必须等于预注册指纹 | 跑完发现不显著，回头把 `w_max` 调松 |
+| `check_report_completeness` | PASS 必须带齐区间/校正 p/MDE | 拿一个没有区间支撑的点估计当结论 |
+
+```python
+from quantproof import assert_protocol, check_registration_order, check_spec_frozen
+
+assert_protocol([
+    check_registration_order(registry=Path("docs/prereg/deadline.md"),
+                             result=Path("outputs/v2/summary.csv")),
+    check_spec_frozen(spec, expected=recorded_fingerprint),
+])   # 任一不满足即抛，不"报个警告继续跑"
+```
+
+**边界**：登记顺序比对的是文件 mtime，而 mtime 可以被 `touch`、复制、解包改写。
+所以这条是**防误操作的自检**，不是防篡改的保证——真正的时间证据在 git（提交时间与 tag）。
+`PROTOCOL.md` 里没有对应函数的条款，一律仍是"协议要求"，不视为"仓库已实现"。
 
 ## 判决规则（写死，可测）
 
