@@ -519,6 +519,67 @@ def main() -> int:
                 lines += [f"- **{method}**（跳过 {n_fail} 期）：{rep.verdict_reason}", ""]
         lines.append("")
 
+    if {"hard", "full"} <= set(modes):
+        # 唯一允许的合并视图：只比"符号与名次是否同向"，不把收益并排比较
+        idx = {(r["mode"], r["method"]): r for r in summary_rows}
+        rank = {}
+        for mode in ("hard", "full"):
+            vals = [
+                (m, idx[(mode, m)]["sharpe_diff"])
+                for m in METHODS
+                if idx[(mode, m)]["status"] == "ok"
+            ]
+            for pos, pair in enumerate(sorted(vals, key=lambda kv: kv[1], reverse=True), 1):
+                rank[(mode, pair[0])] = pos
+
+        lines += [
+            "## 跨口径同向性（唯一允许的合并视图）",
+            "",
+            (
+                "这张表只回答一个问题：**同一方法在两套约束集下是否同向**。"
+                "不可行不等于“表现差”，所以可行性单独成列，绝不与收益并排比较。"
+            ),
+            "",
+            (
+                "| 方法 | hard 年化 | full 年化 | hard 夏普差 | full 夏普差 "
+                "| 可行(hard · full) | 同向性 |"
+            ),
+            "| --- | --- | --- | --- | --- | --- | --- |",
+        ]
+        for method in METHODS:
+            h = idx[("hard", method)]
+            f = idx[("full", method)]
+            h_ok = h["status"] == "ok"
+            f_ok = f["status"] == "ok"
+            h_ann = f"{h['ann']:+.2%}" if h_ok else "不可行"
+            f_ann = f"{f['ann']:+.2%}" if f_ok else "不可行"
+            h_sr = f"{h['sharpe_diff']:+.3f}" if h_ok else "—"
+            f_sr = f"{f['sharpe_diff']:+.3f}" if f_ok else "—"
+            n = len(dates)
+            h_fail = int(h.get("n_fail", n))
+            f_fail = int(f.get("n_fail", n))
+            pres = f"{n - h_fail}/{n} · {n - f_fail}/{n}"
+            if h_ok and f_ok:
+                same_sign = (h["sharpe_diff"] > 0) == (f["sharpe_diff"] > 0)
+                same_rank = rank[("hard", method)] == rank[("full", method)]
+                tail = "同向" if same_sign else "反向"
+                tail += "·同名次" if same_rank else "·名次变动"
+            else:
+                tail = "仅单口径（另一口径不可行，不可比）"
+            lines.append(f"| {method} | {h_ann} | {f_ann} | {h_sr} | {f_sr} | {pres} | {tail} |")
+        lines += [
+            "",
+            (
+                "读法：上两表的夏普差**全部跨 0**，因此这里只比“符号与名次是否同向”，"
+                "**不比**谁的数值更大；可行率差异本身就是结论。"
+            ),
+            (
+                "名次只在两口径都**全期可行**的方法之间才可比。erc 在 hard 28/58、"
+                "full 6/58，它的名次只反映“能跑的那几期”，不能读成排名优势。"
+            ),
+            "",
+        ]
+
     (out / "report.md").write_text("\n".join(lines), encoding="utf-8")
     print(f"[OK] 产物在 {out}")
     return 0
