@@ -1,0 +1,56 @@
+# -*- coding: utf-8 -*-
+# 仅属于 quantproof/ 子目录的打包配置，不在仓库根生效。
+#
+# 为什么仓库根**刻意**没有 pyproject.toml：本仓不是 pip 可安装项目，
+# 根级 pyproject 会让评审者误以为整个仓库能 `pip install`（见 ruff.toml 的同一条说明）。
+# 这个文件只在 `git subtree split --prefix=quantproof` 切出独立历史后，
+# 才成为那个独立项目的根配置。
+#
+# 版本口径：本文件用下限（>=），因为它是给"独立使用者"的；
+# 仓库根的 requirements.txt 用 pin（==），因为它服务的是"论文数字逐位复现"。
+# 两者目的不同，不要互相抄。
+
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quantproof"
+version = "0.1.0"
+description = "把一次回测变成一份可审计的证据：无解即抛、差异必带区间、判决由规则算出"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "adomlans" }]
+keywords = [
+    "backtesting",
+    "evidence",
+    "bootstrap",
+    "portfolio-optimization",
+    "reproducibility",
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Intended Audience :: Science/Research",
+    "Topic :: Office/Business :: Financial :: Investment",
+]
+dependencies = [
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "cvxpy>=1.6",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.urls]
+Repository = "https://github.com/adomlans/portfolio-optimizer"
+
+# 源码就在本目录（包名 quantproof 映射到 "."），这样 subtree split 之后
+# 目录结构是"根下就是 quantproof/*.py"，与仓库内 quantproof/ 子目录一一对应。
+[tool.setuptools]
+packages = ["quantproof"]
+include-package-data = false
+
+[tool.setuptools.package-dir]
+quantproof = "."
