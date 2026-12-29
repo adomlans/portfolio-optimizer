@@ -192,11 +192,31 @@ bench.to_json("methods_bench.json")
 没有任何一条路径返回"近似解"或"退回等权"——除非调用方显式 `allow_fallback=True`，
 那时降级会被记入 `run.failures` 并由报告披露次数。
 
+## 协方差收缩：默认对角，可选 Ledoit-Wolf
+
+`Estimator.fit(returns, delta=0.0, method=None)` 三个档，**默认不变**：
+
+| method | 目标矩阵 | 收缩强度 | 何时用 |
+| --- | --- | --- | --- |
+| `"sample"`（默认） | 无 | 0 | 基准口径 |
+| `"diag_delta"` | 对角阵 | 调用方给 δ | v1 同款，δ 由验证集选 |
+| `"ledoit_wolf"` | 常量相关 | 解析 λ（Ledoit-Wolf 2004） | 显式选用，需预注册 |
+
+- `method=None` 时按旧语义推断（`delta=0` → sample，`delta>0` → diag_delta），
+  与加该参数之前**逐值一致**，有回归测试守着。
+- `"sample"` 配 `delta>0`、`"ledoit_wolf"` 配 `delta>0` 都抛 `SpecError`，
+  不静默改语义。
+- 为什么解析 λ 不做交叉验证：它只有一个标量、没有自由参数，正因如此才适合
+  放进预注册对照（见 `docs/预注册-LedoitWolf对照-2026-12-29.md`）。
+- 常量相关目标在 `r̄ < −1/(n−1)` 时截断到该下界（保证目标半正定），与
+  scikit-learn 的 `_fix_constant_correlation` 同口径。
+
 ## 边界（它不做什么）
 
 - 不做数据抓取、不做清洗、不做 PIT 名单重建（这些属于数据层）
 - 不做因子挖掘、不做择时、不做参数搜索：`methods` 是"方法族"，不是"策略库"
 - 不做换手惩罚的 γ 选择（v1 的 `tuning.py` 负责，此处只留 `w_prev` 钩子）
+- 不替换默认估计器：`method="ledoit_wolf"` 必须显式传，默认路径一行不动
 - 不做前端/图表（报告输出 dict / JSON / Markdown）
 - 不替代 v1：v1 是论文与外对数字的权威来源，本包是"同一套纪律的可复用封装"
 
