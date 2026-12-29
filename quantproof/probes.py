@@ -27,12 +27,17 @@ PROBE_PASS = "PASS"
 PROBE_FAIL = "FAIL"
 PROBE_UNDECIDED = "UNDECIDED"
 
-#: 保守默认容差（夏普差口径）。0.05 不是"标准"，是一个**显式声明的保守选择**：
-#: 它对齐 ``docs/sesoi-成本反推.md`` 里"10bp 买 / 20bp 卖"那一档的成本折算量级
-#: （minvar/mvo 实跑 0.0473–0.0505）。**费率变了，容差应同比例移动**：该文档实测
-#: ΔSR 对费率是线性的（5bp/10bp 档 ÷ 10bp/20bp 档 = 0.4997–0.5000），所以
-#: 费率减半 → 容差取 0.025 一档。要用别的值，就显式传参并写清理由。
-#: 注意：这张表是**给人引用的协议输入**，本包不会自动读取它来设默认值。
+#: 参考锚点（夏普差口径），**不是** ``tost_equivalence`` 的省略默认值。
+#:
+#: 0.05 对齐 ``docs/sesoi-成本反推.md`` 里"买 10bp / 卖 20bp"那一档的成本折算量级
+#: （minvar/mvo 实跑 0.0473–0.0505）。换到"买 5bp / 卖 10bp"档，对应的容差是 0.025；
+#: 三档都只能由调用方显式传入并写清理由——**函数签名故意不给 tol 默认值**，
+#: 因为"默认 0.05 + 换成 0.025 档 SESOI 时忘了改 tol"是最容易发生的档位错配。
+#:
+#: 两条容易混的边界：
+#: 1. **同表、不同语义**：SESOI 判"策略优势是否盖过自身换手成本"，tol 判"探针偏差是否在容差内"。
+#:    两者同量级（都从同一张表反推），但不是同一个判据，不能互相替代，也不存在一个通用阈值。
+#: 2. **本包不查表**：这张表是给人引用的协议输入，``tost_equivalence`` 不会自动按费率换算容差。
 DEFAULT_TOL_SHARPE = 0.05
 
 
@@ -57,7 +62,7 @@ class ProbeVerdict:
 
 def tost_equivalence(
     rep: EvidenceReport,
-    tol: float = DEFAULT_TOL_SHARPE,
+    tol: float,
     probe: str = "equal_weight",
 ) -> ProbeVerdict:
     """对一条证据报告做等价性检验（TOST 的区间形式）。
@@ -65,7 +70,13 @@ def tost_equivalence(
     判据：``ci_low ≥ -tol`` 且 ``ci_high ≤ +tol`` → PASS（偏差在容差内）。
     否则 FAIL——注意 FAIL 的含义是"**没能证明**偏差在容差内"，
     不是"证明了偏差存在"。
+
+    ``tol`` **必须显式传入**（无默认值）：容差要跟本次分析引用的 SESOI 档位一致
+    （买 5bp / 卖 10bp 档 → 0.025；买 10bp / 卖 20bp 档 → 0.05），
+    并在预注册里写清引用来源。省略传参会直接 `TypeError`，不静默取 0.05。
     """
+    if tol is None:
+        raise TypeError("tol 必须显式给出（要与本次引用的 SESOI 档位一致），不接受 None")
     tol = float(tol)
     if tol <= 0.0:
         raise ValueError(f"tol 必须为正（收到 {tol}）")

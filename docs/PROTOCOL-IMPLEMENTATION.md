@@ -104,7 +104,7 @@
 **裁决**：探针必须走 TOST/等效区间，且 `probe_verdict` 单列、永不进入策略结论证据链。
 
 **已落地**：新增 `quantproof/probes.py`：
-- `tost_equivalence(rep, tol=0.05)` → `ProbeVerdict`；判据是区间整段落在 `±tol` 内。
+- `tost_equivalence(rep, tol)` → `ProbeVerdict`；判据是区间整段落在 `±tol` 内；**`tol` 无默认值，必须显式传**并与所引用的 SESOI 档位一致（买5/卖10 → 0.025，买10/卖20 → 0.05）。
 - `FAIL` 的含义写成"**没能证明**偏差在容差内"，不是"证明了偏差存在"。
 - 默认容差 0.05 标注为"显式声明的保守选择"，不是标准；换值须写理由。
 - `ProbeVerdict` 不进入 `EvidenceReport`（有测试守着 `not hasattr(rep, "probe_verdict")`）。
