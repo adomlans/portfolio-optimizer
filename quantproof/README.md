@@ -217,6 +217,8 @@ bench.to_json("methods_bench.json")
 - 不做因子挖掘、不做择时、不做参数搜索：`methods` 是"方法族"，不是"策略库"
 - 不做换手惩罚的 γ 选择（v1 的 `tuning.py` 负责，此处只留 `w_prev` 钩子）
 - 不替换默认估计器：`method="ledoit_wolf"` 必须显式传，默认路径一行不动
+- μ 默认仍是样本均值：收缩型 μ（`quantproof/mu_shrink.py` 的 James-Stein /
+  显式 λ）只作纯函数备选，**没有接进 `Estimator.fit`**，用不用由预注册决定
 - 不做前端/图表（报告输出 dict / JSON / Markdown）
 - 不替代 v1：v1 是论文与外对数字的权威来源，本包是"同一套纪律的可复用封装"
 
