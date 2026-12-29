@@ -1382,3 +1382,59 @@ CommonMark 下 "> 版本…" 被当作作者行的**懒续行**（lazy continuat
 两处 `>` 均为解析残留，非内容。修法：作者行后补一个空行，使引用块正确开启。**文字一字未改**。
 **校验**：`check_docs_numbers.py` FAIL 0；PDF 文本层 `>` 仅剩数学比较（`20.19% > 8 只`、
 `界 > 0`、`N×cap>1`）与代码占位符（`--run <扩围输出目录>`），标题区 0 处。
+
+---
+
+## 9. 判决语义修正：SESOI 从成本反推 + 一侧区间文案（2026-12-29，**不改任何对外数字**）
+
+### 9.1 起因
+
+导师裁决（Q1）：原 `effect_absent` 判据把 **MDE（统计分辨率）** 当 **SESOI（实质意义阈值）** 用，
+是逻辑错——样本越长 MDE 越小，反而越容易宣布"效应不存在"。修正后 SESOI 改为外部输入；
+但"取多少"不能拍数（0.2 / 0.3 被明确否掉），必须按经济含义反推。
+
+### 9.2 反推做法与结果
+
+同数据、同窗口、同 seed，只把费率从 10bp 买 / 20bp 卖改为 0/0 各跑一遍，取
+`ΔSR = sharpe_diff(0bp) − sharpe_diff(10/20bp)`。基准（池内等权）零成本且不随费率变化，
+故该差值 = 该方法自身换手成本吃掉的夏普：
+
+| 模式 | 方法 | Δann | ΔSR |
+|---|---|---|---|
+| hard | ew | +0.17% | 0.0095 |
+| hard | minvar | +0.60% | **0.0473** |
+| hard | mvo | +0.92% | **0.0476** |
+| hard | erc | +0.13% | 0.0107 |
+| full | minvar | +0.65% | **0.0499** |
+| full | mvo | +0.95% | **0.0505** |
+| full | erc | +0.03% | 0.0042 |
+
+**SESOI 候选 = 0.05（夏普差口径）**：minvar/mvo 的成本折夏普落在 0.0473–0.0505，
+语义为"相对基准的优势盖不住自身换手成本，就不值得配置"。低换手对照（ew/erc）只有
+0.0042–0.0107，说明这个量级是换手换来的，不是所有策略都必然如此。
+推导、局限与复现：`docs/sesoi-成本反推.md`。
+
+### 9.3 改动
+
+| 项 | 内容 | 对对外数字的影响 |
+|---|---|---|
+| `scripts/method_bench.py` | 新增 `--buy-bp` / `--sell-bp`（默认 10 / 20）、`--sesoi`（默认 None）；成本计算由模块常量改为可覆盖变量 | **无**：默认 `10.0/1e4` 与 `0.0010` 同 binary64（hex 均为 `0x1.0624dd2f1a9fcp-10`），默认路径逐位不变 |
+| `quantproof/report.py` | 判决文案不再预设"区间跨 0"：Bonferroni 校正后区间整段在一侧时写"整段在 0 一侧" | 无（只改文案；真实产物 7 行区间全部跨 0，文案不变） |
+| `quantproof/README.md` / `docs/PROTOCOL-IMPLEMENTATION.md` / `docs/effect_absent-迁移说明.md` | 把"SESOI 仍是 None、暂不给数"改为"默认仍 None（向后兼容 + 与费率绑定），已有成本反推候选 0.05" | 无 |
+| `docs/sesoi-成本反推.md` | 新增（推导 + 数据 + 判决变化 + 五条局限 + 复现命令） | 无 |
+| `tests/test_quantproof_sesoi_probe.py` | 新增 1 例：一侧区间 + 校正后不显著时文案不得写"跨 0"；测试数 275 → **276** | 无 |
+
+### 9.4 与已投论文的关系
+
+采用 SESOI=0.05 后，阶段 4 七行判决全部落到 `unresolved`（区间上界 0.055–1.089 普遍 ≥ 0.05），
+即"连 SESOI 量级的效应都不能确证也不能排除"。这与论文主张（无法证明优于基准）方向一致，
+**但已投 `.docx` / `.pdf` 与 `PAPER.md:696` 一字不动**；勘误句仍按 `docs/effect_absent-迁移说明.md` §4 处置，
+等初审/退修时附。**阶段 4 产物不重跑**（`summary.csv` / `report.md` 里的 `effect_absent` 为历史快照）。
+
+### 9.5 复现
+
+```powershell
+python -X utf8 scripts\method_bench.py --out .tmp\sesoi\base
+python -X utf8 scripts\method_bench.py --out .tmp\sesoi\zero --buy-bp 0 --sell-bp 0
+python -X utf8 scripts\method_bench.py --out .tmp\sesoi\sesoi005 --sesoi 0.05
+```

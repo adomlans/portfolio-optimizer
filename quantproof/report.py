@@ -220,17 +220,21 @@ def build_report(
         best_case = float(max(abs(lo), abs(hi))) if np.isfinite(lo) and np.isfinite(hi) else float("nan")
         if sesoi is not None and np.isfinite(best_case):
             # 对准意义阈值：能排除 ≥sesoi 的效应，才敢说"可忽略"
+            # 文案不预设区间跨 0：Bonferroni 后 p 变大时区间可能整段在一侧，
+            # 那是"未校正前像差异、校正后不显著"，不能写成"跨 0"。
+            spans_zero = bool(np.isfinite(lo) and np.isfinite(hi) and lo < 0.0 < hi)
+            side = "跨 0" if spans_zero else "整段在 0 一侧"
             if best_case < sesoi:
                 interpretation = INTERPRET_BELOW_SESOI
                 reason = (
-                    f"区间 [{lo:+.3f}, {hi:+.3f}] 跨 0，且上界 {best_case:.3f} < SESOI {sesoi:.3f}："
+                    f"区间 [{lo:+.3f}, {hi:+.3f}] {side}，且上界 {best_case:.3f} < SESOI {sesoi:.3f}："
                     "可排除不小于 SESOI 的效应（这是等价性结论，不是“效应为零”）；"
                     f"本样本分辨率下限 MDE={mde:.3f} 仅供参考。"
                 )
             else:
                 interpretation = INTERPRET_UNRESOLVED
                 reason = (
-                    f"区间 [{lo:+.3f}, {hi:+.3f}] 跨 0，且上界 {best_case:.3f} ≥ SESOI {sesoi:.3f}："
+                    f"区间 [{lo:+.3f}, {hi:+.3f}] {side}，且上界 {best_case:.3f} ≥ SESOI {sesoi:.3f}："
                     "SESOI 量级的效应既不能确证也不能排除——只能说“没检出”，"
                     "不得写成“无效应”。"
                 )
