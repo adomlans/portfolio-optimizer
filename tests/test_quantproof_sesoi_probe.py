@@ -10,12 +10,14 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from quantproof import (
+    BacktestRun,
     BacktestSpec,
     ProbeVerdict,
     SpecError,
     run_protocol,
     tost_equivalence,
 )
+from quantproof.report import build_report
 
 
 def make_prices(n_days=240, n_assets=3, seed=7):
@@ -79,6 +81,39 @@ def test_invalid_sesoi_raises(rep):
     for bad in (-0.1, 0.0, float("nan")):
         with pytest.raises(SpecError):
             run_protocol(base_spec(), sesoi=bad)
+
+
+def test_sesoi_reason_one_sided_does_not_claim_cross_zero():
+    """区间整段在一侧、但 Bonferroni 后不显著时，文案不得写成"跨 0"。
+
+    真场景：点估计像差异、校正后 p 变大。此时区间可能整段在 0 一侧，
+    若沿用"跨 0"的模板就是一句假话。
+    """
+    idx0 = pd.bdate_range("2021-01-04", periods=241)
+    didx = idx0[1:]
+    rng = np.random.default_rng(1)
+    px = pd.DataFrame(
+        100.0 * np.cumprod(1.0 + rng.normal(0.0003, 0.01, (241, 3)), axis=0),
+        index=idx0,
+        columns=["A0", "A1", "A2"],
+    )
+    bench = pd.Series(rng.normal(0.0002, 0.006, 240), index=didx)
+    daily = bench + rng.normal(0.0009, 0.006, 240)
+    spec = BacktestSpec(
+        prices=px, window=60, rebalance=21, fee_bps=5.0, w_max=1.0,
+        bootstrap=150, block=21, seed=11, n_trials=3,
+    )
+    run = BacktestRun(
+        daily=daily, benchmark=bench, weights=pd.DataFrame(),
+        turnover=pd.Series(dtype=float), costs=pd.Series(dtype=float),
+        failures=(), n_periods=12, spec_fingerprint={"case": "one-sided"},
+    )
+    rep = build_report(run, spec, sesoi=1e-6)
+    assert rep.ci_low > 0.0, "构造前提：区间整段在 0 一侧"
+    assert rep.verdict != "PASS", "构造前提：Bonferroni 后不显著"
+    assert rep.interpretation == "unresolved"
+    assert "跨 0" not in rep.verdict_reason
+    assert "整段在 0 一侧" in rep.verdict_reason
 
 
 # ---------------------------------------------------------------- 探针 TOST

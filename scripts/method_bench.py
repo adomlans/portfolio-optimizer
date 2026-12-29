@@ -46,6 +46,11 @@ sys.path.insert(0, str(_REPO))
 
 import backtest_ext as bx
 
+#: 费率（bp）：默认与 ``backtest_ext`` 的买 10bp / 卖 20bp 完全一致；
+#: 可由 ``--buy-bp`` / ``--sell-bp`` 覆盖，用于"成本能解释多少"的敏感性推导。
+FEE_BUY_BP = 10.0
+FEE_SELL_BP = 20.0
+
 from quantproof import BacktestRun, BacktestSpec
 from quantproof.methods import risk_contribution
 from quantproof.report import build_report
@@ -256,7 +261,7 @@ def run_path(method, mode, ctx, delta):
                 buy_n += add
             else:
                 new_w[c] = old
-        cost = buy_n * bx.BUY_BP + sell_n * bx.SELL_BP
+        cost = buy_n * (FEE_BUY_BP / 1e4) + sell_n * (FEE_SELL_BP / 1e4)
 
         # 持有期：t+1 开盘入场，逐日 close-to-close 累计；成本记在首日
         w_cur = dict(new_w)
@@ -405,7 +410,30 @@ def main() -> int:
     ap.add_argument("--block", type=int, default=2)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--modes", default="hard,full")
+    ap.add_argument(
+        "--buy-bp",
+        type=float,
+        default=10.0,
+        help="买入费率（bp），默认 10（与 backtest_ext.BUY_BP 一致）；填 0 可做成本敏感性",
+    )
+    ap.add_argument(
+        "--sell-bp",
+        type=float,
+        default=20.0,
+        help="卖出费率（bp），默认 20（与 backtest_ext.SELL_BP 一致）；填 0 可做成本敏感性",
+    )
+    ap.add_argument(
+        "--sesoi",
+        type=float,
+        default=None,
+        help="实质意义阈值（夏普差口径）。默认不传，判决走 below_mde/underpowered；"
+        "传了才对准等价性（effect_below_sesoi / unresolved）。"
+        "本仓成本反推的候选值见 docs/sesoi-成本反推.md（0.05）。",
+    )
     a = ap.parse_args()
+
+    global FEE_BUY_BP, FEE_SELL_BP
+    FEE_BUY_BP, FEE_SELL_BP = float(a.buy_bp), float(a.sell_bp)
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -454,7 +482,7 @@ def main() -> int:
                 n_periods=int(ok_map[method]),
                 spec_fingerprint={"mode": mode, "method": method, "delta": a.delta},
             )
-            rep = build_report(run, spec)
+            rep = build_report(run, spec, sesoi=a.sesoi)
             summary_rows.append(
                 {"mode": mode, "method": method, "status": "ok",
                  "verdict": rep.verdict, "interpretation": rep.interpretation,
@@ -484,7 +512,7 @@ def main() -> int:
         f"- 决策期：{ctx['decs'][0].date()} ~ {ctx['decs'][-1].date()}，共 {len(dates)} 期",
         f"- 每期宇宙：PIT 成员 ∩ 有收盘价，按代码排序取前 {a.max_assets} 只",
         f"- 估计窗 {a.warmup} 日，调仓 {a.step} 日；MVO 的 δ = {a.delta}",
-        f"- 成本：买 {bx.BUY_BP * 1e4:.0f}bp / 卖 {bx.SELL_BP * 1e4:.0f}bp；执行：t+1 开盘 + 限价拒单",
+        f"- 成本：买 {FEE_BUY_BP:.0f}bp / 卖 {FEE_SELL_BP:.0f}bp；执行：t+1 开盘 + 限价拒单",
         "- 基准：池内等权、零成本、同一持有期",
         f"- 同批检验数 m = {len(METHODS)}（Bonferroni）",
         (
