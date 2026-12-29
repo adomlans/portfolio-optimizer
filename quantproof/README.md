@@ -99,10 +99,32 @@ python -m pip wheel ./quantproof --no-build-isolation --no-deps -w dist
 | 条件 | verdict | interpretation |
 | --- | --- | --- |
 | 区间整段在 0 一侧且 p_adj < α | `PASS` | `robust` |
-| 区间跨 0，上界（绝对值）< MDE | `NOT_SIGNIFICANT` | `effect_absent`（效应不成立） |
-| 区间跨 0，上界（绝对值）≥ MDE | `NOT_SIGNIFICANT` | `underpowered`（样本不足） |
+| 给了 `sesoi`，区间上界（绝对值）< `sesoi` | `NOT_SIGNIFICANT` | `effect_below_sesoi`（可排除 ≥SESOI 的效应） |
+| 给了 `sesoi`，SESOI 落在区间内 | `NOT_SIGNIFICANT` | `unresolved`（既不能确证也不能排除） |
+| 未给 `sesoi`，区间上界（绝对值）< MDE | `NOT_SIGNIFICANT` | `below_mde`（**未检出超出本样本分辨率的效应**） |
+| 未给 `sesoi`，区间上界（绝对值）≥ MDE | `NOT_SIGNIFICANT` | `underpowered`（本样本连这个量级都检不出） |
 
 `NOT_SIGNIFICANT` 在任何情况下都不允许被写成结论——这是"先防自欺"的落地形式。
+
+**2026-12-29 语义修正**：旧标签 `effect_absent`（"效应不成立"）是把 **MDE（分辨率）** 当
+**SESOI（意义阈值）** 用的逻辑错——样本越多 MDE 越小，反而越容易宣布"效应不存在"。
+现在默认产出 `below_mde`，只作为**分辨率说明**；要主张"效应可忽略"，必须显式传 `sesoi`。
+**旧标签读作「未检出超出 MDE 的效应」，不可与新判据互换。** 详见 `docs/effect_absent-迁移说明.md`。
+
+## 探针用等价性检验，不用差异检验
+
+等权探针（`equal_weight` 相对池内等权基准）要证明的是"偏差足够小"，不是"差异不显著"。
+
+```python
+from quantproof import tost_equivalence
+
+pv = tost_equivalence(rep, tol=0.05)   # 区间整段落在 ±tol 内才算 PASS
+print(pv)                              # [PASS] 探针 equal_weight：…
+```
+
+- `PASS` = 偏差在容差内（口径未坏）；`FAIL` = **没能证明**偏差在容差内，不等于证明了偏差存在。
+- 默认容差 `0.05`（夏普差）是**显式声明的保守选择**（成本 + 漂移量级），不是"标准"。
+- **铁律**：`ProbeVerdict` 不进入 `EvidenceReport`，探针通过**不等于**策略结论成立。
 
 ## 方法族（同一台子上的 4 个方法）
 

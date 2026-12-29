@@ -78,7 +78,7 @@ def test_report_contains_all_required_fields_and_valid_verdict():
     ):
         assert key in d, key
     assert report.verdict in ("PASS", "NOT_SIGNIFICANT")
-    assert report.interpretation in ("robust", "effect_absent", "underpowered")
+    assert report.interpretation in ("robust", "below_mde", "underpowered")
     assert np.isfinite(report.ci_low) and np.isfinite(report.ci_high)
     assert report.ci_low <= report.ci_high
     # 独立信息量必须小于日数（否则就是把日数当独立样本）

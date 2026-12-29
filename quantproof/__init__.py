@@ -39,6 +39,7 @@ from .errors import (
 from .estimate import Estimate, Estimator
 from .methods import DEFAULT_METHODS, resolve_methods, risk_contribution
 from .optimize import OptimizationResult, solve
+from .probes import DEFAULT_TOL_SHARPE, ProbeVerdict, tost_equivalence
 from .protocol import run_protocol
 from .protocol_checks import (
     ProtocolCheck,
@@ -57,6 +58,7 @@ __version__ = "0.2.0"
 
 __all__ = [
     "DEFAULT_METHODS",
+    "DEFAULT_TOL_SHARPE",
     "OBJECTIVES",
     "TRADING_DAYS",
     "BacktestRun",
@@ -70,6 +72,7 @@ __all__ = [
     "InfeasibleError",
     "MethodBench",
     "OptimizationResult",
+    "ProbeVerdict",
     "ProtocolCheck",
     "QuantProofError",
     "SolverFailure",
@@ -89,4 +92,5 @@ __all__ = [
     "run_methods",
     "run_protocol",
     "solve",
+    "tost_equivalence",
 ]
