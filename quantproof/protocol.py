@@ -29,7 +29,12 @@ from .report import EvidenceReport, build_report
 from .spec import BacktestSpec
 
 
-def run_protocol(spec: BacktestSpec, decide=None, alpha: float = 0.05) -> EvidenceReport:
+def run_protocol(
+    spec: BacktestSpec,
+    decide=None,
+    alpha: float = 0.05,
+    sesoi: float | None = None,
+) -> EvidenceReport:
     """一次调用完成「规格 → 回测 → 证据报告」。
 
     Parameters
@@ -41,6 +46,10 @@ def run_protocol(spec: BacktestSpec, decide=None, alpha: float = 0.05) -> Eviden
         可选方法钩子。``None`` 时按 ``spec.objective`` 走内置 ``solve``。
     alpha:
         判决用的显著性水平，默认 0.05，与 ``EvidenceReport`` 的口径一致。
+    sesoi:
+        实质意义阈值（smallest effect size of interest）。默认 ``None`` →
+        退回"低于 MDE"的分辨率说明；给了值 → 判决对准意义阈值。
+        见 ``docs/effect_absent-迁移说明.md``。
 
     Returns
     -------
@@ -48,4 +57,4 @@ def run_protocol(spec: BacktestSpec, decide=None, alpha: float = 0.05) -> Eviden
         已填好效应量、区间、校正后 p、MDE、独立信息量、失败原因的协议对象。
     """
     run = run_backtest(spec, decide=decide)
-    return build_report(run, spec, alpha=alpha)
+    return build_report(run, spec, alpha=alpha, sesoi=sesoi)

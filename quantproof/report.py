@@ -10,10 +10,22 @@
 ----------------------------
 - ``PASS``             区间整段在 0 一侧，且校正后 p < α
 - ``NOT_SIGNIFICANT``  其余一切情况；**不允许**把它写成结论
-  再细分 ``interpretation``：
-    - ``effect_absent``：区间上界（绝对值）都低于 MDE —— 效应不成立
-    - ``underpowered`` ：区间上界 ≥ MDE —— 样本不足以判定
+  再细分 ``interpretation``（2026-12-29 修正语义，见 ``docs/effect_absent-迁移说明.md``）：
+    - 给了 ``sesoi``（实质意义阈值）时：
+        - ``effect_below_sesoi``：区间整段落在 ±sesoi 内 —— 可排除 ≥sesoi 的效应
+        - ``unresolved``       ：sesoi 落在区间内 —— 既不能确证也不能排除该量级
+    - 未给 ``sesoi`` 时（默认，向后兼容）：
+        - ``below_mde``  ：区间上界（绝对值）低于 MDE —— **未检出超出本样本分辨率的效应**
+          （旧名 ``effect_absent``，**读作"未检出超出 MDE 的效应"，不是"效应为零"**；
+          MDE 是分辨率下限，不是实质意义阈值，两者不可互换）
+        - ``underpowered``：区间上界 ≥ MDE —— 本样本连这个量级都检不出
 - 三态与细分都由规则算出，不由人挑。
+
+为什么 MDE 不能当 SESOI（2026-12-29 导师裁决，原判据是逻辑错）
+--------------------------------------------------------------
+``max(|lo|,|hi|) < MDE`` 曾直接判"效应不成立"。这会把**统计分辨率**当**意义阈值**：
+样本越多 → SE 越小 → MDE 越小 → 越容易宣布"效应不存在"，方向反直觉。
+正确分离：SESOI 由外部按经济含义设定（``sesoi`` 参数），MDE 只回答"本样本能分辨多大"。
 
 口径声明（报告里必须原样带着）
 ------------------------------
@@ -34,15 +46,18 @@ import numpy as np
 
 from . import bootstrap as bs
 from .bootstrap import TRADING_DAYS, ci, p_two_sided, paired_diff, se_of
-from .errors import DataError
+from .errors import DataError, SpecError
 from .spec import BacktestSpec
 
 VERDICT_PASS = "PASS"
 VERDICT_NOT_SIGNIFICANT = "NOT_SIGNIFICANT"
 
 INTERPRET_ROBUST = "robust"
-INTERPRET_ABSENT = "effect_absent"
+INTERPRET_BELOW_MDE = "below_mde"
+INTERPRET_ABSENT = "effect_absent"          # 旧名：历史产物里会出现，新判决不再产出
 INTERPRET_UNDERPOWERED = "underpowered"
+INTERPRET_BELOW_SESOI = "effect_below_sesoi"
+INTERPRET_UNRESOLVED = "unresolved"
 
 
 def _ann_geo(daily: np.ndarray) -> float:
@@ -99,6 +114,7 @@ class EvidenceReport:
     interpretation: str
     verdict_reason: str
     # 附注
+    sesoi: float | None = None
     spec: dict = field(default_factory=dict)
     failures: tuple = ()
     warnings: tuple = ()
@@ -149,9 +165,18 @@ class EvidenceReport:
 
 
 def build_report(
-    run, spec: BacktestSpec, alpha: float = 0.05
+    run, spec: BacktestSpec, alpha: float = 0.05, sesoi: float | None = None
 ) -> EvidenceReport:
-    """由回测产物与规格生成证据报告。"""
+    """由回测产物与规格生成证据报告。
+
+    ``sesoi``（smallest effect size of interest，实质意义阈值）默认 ``None``：
+    未给时退回旧行为，但"低于 MDE"只表述为**分辨率说明**，不再称为"效应不成立"。
+    给了 ``sesoi`` 时，判决改为对准意义阈值，MDE 退回参考输出。
+    """
+    if sesoi is not None:
+        sesoi = float(sesoi)
+        if not np.isfinite(sesoi) or sesoi <= 0.0:
+            raise SpecError(f"sesoi 必须是正的有限数（收到 {sesoi}）")
     daily = np.asarray(run.daily.to_numpy(dtype=float))
     if daily.size < 2:
         raise DataError(f"报告至少需要 2 个收益观测，收到 {daily.size}")
@@ -193,17 +218,34 @@ def build_report(
     else:
         verdict = VERDICT_NOT_SIGNIFICANT
         best_case = float(max(abs(lo), abs(hi))) if np.isfinite(lo) and np.isfinite(hi) else float("nan")
-        if np.isfinite(mde) and np.isfinite(best_case) and best_case < mde:
-            interpretation = INTERPRET_ABSENT
+        if sesoi is not None and np.isfinite(best_case):
+            # 对准意义阈值：能排除 ≥sesoi 的效应，才敢说"可忽略"
+            if best_case < sesoi:
+                interpretation = INTERPRET_BELOW_SESOI
+                reason = (
+                    f"区间 [{lo:+.3f}, {hi:+.3f}] 跨 0，且上界 {best_case:.3f} < SESOI {sesoi:.3f}："
+                    "可排除不小于 SESOI 的效应（这是等价性结论，不是“效应为零”）；"
+                    f"本样本分辨率下限 MDE={mde:.3f} 仅供参考。"
+                )
+            else:
+                interpretation = INTERPRET_UNRESOLVED
+                reason = (
+                    f"区间 [{lo:+.3f}, {hi:+.3f}] 跨 0，且上界 {best_case:.3f} ≥ SESOI {sesoi:.3f}："
+                    "SESOI 量级的效应既不能确证也不能排除——只能说“没检出”，"
+                    "不得写成“无效应”。"
+                )
+        elif np.isfinite(mde) and np.isfinite(best_case) and best_case < mde:
+            interpretation = INTERPRET_BELOW_MDE
             reason = (
                 f"区间 [{lo:+.3f}, {hi:+.3f}] 跨 0，且上界 {best_case:.3f} 低于 MDE {mde:.3f}："
-                "效应不成立（不能写成结论，但也不是“样本不够”能解释的）。"
+                "未检出超出本样本分辨率的效应（MDE 是分辨率下限，不是实质意义阈值；"
+                "旧标签 effect_absent 读作此意，不等于“效应为零”）。"
             )
         else:
             interpretation = INTERPRET_UNDERPOWERED
             reason = (
                 f"区间 [{lo:+.3f}, {hi:+.3f}] 跨 0，且上界 {best_case:.3f} 不低于 MDE {mde:.3f}："
-                "样本不足以判定，只能说“没检出”。"
+                "本样本连这个量级都检不出，只能说“没检出”。"
             )
 
     n_indep = bs.independent_count(int(daily.size), int(spec.block))
@@ -256,6 +298,7 @@ def build_report(
         verdict=verdict,
         interpretation=interpretation,
         verdict_reason=reason,
+        sesoi=sesoi,
         spec=spec.fingerprint(),
         failures=tuple(run.failures),
         warnings=tuple(run.warnings),
