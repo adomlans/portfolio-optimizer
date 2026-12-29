@@ -1520,3 +1520,51 @@ python -X utf8 scripts\method_bench.py --out .tmp\sesoi\sesoi005 --sesoi 0.05
 - `src/estimate.py`：过时 TODO 改为口径说明 + 指路（注释，零逻辑改动）。
 - 本节：核验结论留档。对外数字零改动；阶段 4 产物不重跑；已投 docx/pdf 与 `PAPER.md` 不动；tag `v1.1.2` 不前移。
 - 后续若推进"Ledoit-Wolf 解析 λ 对照"与"收缩型 μ（James-Stein）探针"，各自独立预注册，不并入本节。
+
+### 9.9 补两条可选估计路径：Ledoit-Wolf 收缩 + 收缩型 μ（2026-12-29 追加）
+
+外部清单里**唯一站得住的"真缺口"**是同一条：μ 用样本均值、Σ 只做到对角收缩，
+估计噪声没被系统性处理。本轮按"只新增、默认零改动、判据先定"补了两条**可选**
+路径，都不改任何已有结论。
+
+**落地（两个 PR，各自独立）**
+
+| PR | 内容 | 文件 |
+|---|---|---|
+| #18 | Ledoit-Wolf 2004 常量相关目标的**解析 λ**，作为 `fit(method="ledoit_wolf")` 可选档 | `quantproof/shrinkage.py`（新）、`quantproof/estimate.py`（+68）、`tests/test_quantproof_ledoit_wolf.py`（18 例） |
+| #19 | 收缩型 μ 纯函数：`shrink_to_mean_mu`（显式 λ）与 `james_stein_mu`（正部 JS，p 取 N−1） | `quantproof/mu_shrink.py`（新）、`tests/test_quantproof_mu_shrink.py`（13 例）、`scripts/probe_mu_shrink.py`（骨架） |
+
+**默认路径零改动（可复核的硬承诺）**
+
+- `Estimator.fit(method=None)` 按旧语义推断：`delta=0` → sample，`delta>0` → diag_delta；
+  输出与加该参数之前**逐值一致**，由 `test_default_method_is_sample_and_matches_manual`
+  与 `test_default_method_with_delta_matches_old_diag_shrinkage` 守着。
+- μ 默认仍是样本均值；`mu_shrink.py` **没有**接进 `Estimator.fit`，只作纯函数备选。
+- `"sample"` 配 `delta>0`、`"ledoit_wolf"` 配 `delta>0` 均抛 `SpecError`，不静默改语义。
+
+**数值口径（写清，免得被当成"凑数"）**
+
+- λ 的向量化实现与逐元素朴素实现逐值对照（`test_lambda_matches_naive_loop`，
+  abs 差 < 1e-12），四个随机种子。
+- 常量相关目标在 `r̄ < −1/(n−1)` 时截断到该下界（保证目标半正定），与
+  scikit-learn `_fix_constant_correlation` 同口径，有 PSD 测试。
+- JS 的 p 取**中心化后的有效维数 N−1**（残差在 N−1 维子空间里）；p ≤ 3 时
+  c 的分子非正、shrink 落到 1（全收缩到共同均值），这是保守方向，测试
+  `test_js_low_dimension_falls_back_to_equal_mu` 固定该行为。
+- 修正过一处方向错误：初版 `mu = grand + shrink·(xbar − grand)` 在 shrink=1 时
+  返回的是 xbar（与"全收缩"相反），改为 `mu = xbar − shrink·(xbar − grand)`
+  并由 `test_js_low_dimension_falls_back_to_equal_mu` 拦住。
+
+**判据先定、未开跑**
+
+- `docs/预注册-LedoitWolf对照-2026-12-29.md`：`H-LW-001`，主判据 P1 = 波动相对降幅
+  ≥ 5% 且 CI 上界 < 0；次判据 P2 = ΔSR ≥ −0.05；m = 2；不调 λ。
+- `docs/预注册-收缩型mu探针-2026-12-29.md`：`H-MU-001`，主判据 P1 = ΔSR ≥ +0.05 且
+  CI 下界 > 0；m = 4（JS + 三档 λ，只认 JS 一臂）；FAIL 即关闭该路线。
+- 两个预注册都声明：真实回测需 `data/prices/` 缓存，由本机执行；结论只进内部文档。
+
+**计数与安全项**
+
+- 测试 278 → 296（#18）→ **309 passed**（#19）；`check-all` 两步均通过，15 条白名单 FAIL 0。
+- 不改 `src/`、不改 `PAPER.md`、不改阶段 4 产物；tag `v1.1.2` 剥皮仍
+  `515d02f4474a89eab8242ece84cd7dd2cae6ab67`，不前移。
