@@ -138,6 +138,22 @@ def test_tost_rejects_nonpositive_tol(rep):
         tost_equivalence(rep, tol=0.0)
 
 
+def test_tost_requires_explicit_tolerance(rep):
+    """容差必须显式传：省掉 tol 就报错，不静默取 0.05。
+
+    防的是"换成 0.025 档 SESOI 却忘了改 tol"的档位错配——注释提醒不住人，签名能。
+    """
+    with pytest.raises(TypeError):
+        tost_equivalence(rep)
+
+
+def test_default_tol_anchor_matches_documented_tier():
+    """`DEFAULT_TOL_SHARPE` 只是引用锚点，数值必须对得上 10/20bp 档（0.05）。"""
+    from quantproof.probes import DEFAULT_TOL_SHARPE
+
+    assert DEFAULT_TOL_SHARPE == pytest.approx(0.05)
+
+
 def test_probe_verdict_stays_out_of_evidence_report(rep):
     """铁律：探针判决不进入策略证据链。"""
     assert not hasattr(rep, "probe_verdict")

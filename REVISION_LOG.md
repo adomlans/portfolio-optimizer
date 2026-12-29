@@ -1467,3 +1467,28 @@ python -X utf8 scripts\method_bench.py --out .tmp\sesoi\sesoi005 --sesoi 0.05
 **边界写死**：该表是**协议的输入，不是协议的默认**。`build_report` / `run_protocol` 不读表、
 不自动填值；三档都只能由调用方显式传入并引用推导来源。文档侧（`docs/sesoi-成本反推.md` 新增 §4.2、
 `quantproof/README.md`、`docs/PROTOCOL-IMPLEMENTATION.md`、`docs/effect_absent-迁移说明.md`）同步这一表述。
+
+### 9.7 第三轮复核：措辞降格 + 探针容差强制显式 + 0 档禁用说明（2026-12-29 追加）
+
+外部复核四条，先逐条实测核验再落地。
+
+| # | 意见 | 核验结论 | 处置 |
+|---|---|---|---|
+| 1 | 比值 0.5 是线性记账的**恒等校验**，不是"费率减半阈值必减半"的经验证据 | **成立** | §3 措辞降格：改为"确认实现符合线性记账恒等式、没混入固定成本/非线性项"；补"偏离精确 0.5 的 1e-3 量级来自成本进日净值后的复利与波动二阶项" |
+| 2 | "5–10bp"易读成单边区间 | **成立** | 全仓统一为"买 5bp / 卖 10bp"，表前加注"表头 5/10bp 指双边档" |
+| 3 | `DEFAULT_TOL_SHARPE` 当默认值有档位错配风险（0.025 档忘改 tol） | **成立** | 采"去掉默认值"方案：`tost_equivalence(rep, tol)` 无默认参数，缺参 `TypeError`。全仓 8 处调用均显式传 tol，零破坏 |
+| 4 | 新发现边界：`sesoi=0` 会被当成阈值退化 | **已存在，驳回** | `quantproof/report.py:176-179` 已对 `sesoi<=0`/NaN 抛 `SpecError`；`tests/test_quantproof_sesoi_probe.py:80-83` 已覆盖 -0.1 / 0.0 / NaN。仅采纳其文档侧建议，在 §4.3 写明"0 档不得传入" |
+
+**实测补充（本轮复算未舍入值）**：`ΔSR(买5/卖10) ÷ ΔSR(买10/卖20)` = 0.499705 – 0.500013；
+`Δann` 同口径 = 0.499954 – 0.501058。两者都不精确等于 0.5，偏差量级 1e-3，位置在成本进入日净值后的
+复利与波动率二阶项——正好反证"这不是纯代数恒等、而是记账线性 + 二阶小量"，措辞不能写成"实测证明规律"。
+
+**落地**：
+- `quantproof/probes.py`：`tol` 去默认值；`DEFAULT_TOL_SHARPE` 降级为"引用锚点"并写明"函数不再拿它当省参默认"；
+  注释补"同表不同语义"（SESOI 判策略优势是否盖过成本，`tol` 判探针偏差是否在容差内）。
+- `tests/test_quantproof_sesoi_probe.py`：+2 例（`test_tost_requires_explicit_tolerance`、`test_default_tol_anchor_matches_documented_tier`）。276 → **278 passed**。
+- `docs/sesoi-成本反推.md`：§3 读法重写、新增 §4.3「三档怎么用、不能怎么用」（0 档禁用、档位不得交叉、同表不同语义）、§5 补第 6 条局限、§6 代码落点同步。
+- `docs/PROTOCOL.md`：新增 §6「SESOI 与探针容差的引用模板」（可复制填空的预注册段落 + 5 条使用要求）。**纯追加，既有 1–5 节一字未改。**
+- `docs/effect_absent-迁移说明.md`：新增 §2.1「旧标签 → 新标签对照（不可互换）」；§5 容差段改为"必须显式传"。
+- `quantproof/README.md`、`docs/PROTOCOL-IMPLEMENTATION.md`、根 `README.md`：同步 tol 无默认、278 用例、比值读法。
+- 对外数字零改动；阶段 4 产物不重跑；已投 docx/pdf 与 `PAPER.md` 不动；tag `v1.1.2` 不前移。
