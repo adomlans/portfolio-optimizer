@@ -2,7 +2,9 @@
 """协议门面（run_protocol）与三条可机检协议条款的测试。"""
 import os
 import sys
+from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -16,6 +18,9 @@ from quantproof import (
     ProtocolCheck,
     QuantProofError,
     assert_protocol,
+    check_ci_brackets_estimate,
+    check_failures_disclosed,
+    check_multiplicity_matches,
     check_registration_order,
     check_report_completeness,
     check_spec_frozen,
@@ -143,3 +148,66 @@ def test_assert_protocol_raises_on_any_failure():
 
 def test_assert_protocol_passes_on_all_ok():
     assert_protocol([ProtocolCheck("x", True, "fine")])
+
+
+# ---------------------------------------------------------------- 条款 4：点估计落在区间内
+
+def test_ci_brackets_estimate_on_real_report():
+    rep = run_protocol(base_spec())
+    chk = check_ci_brackets_estimate(rep)
+    assert chk.ok
+    assert chk.name == "ci_brackets_estimate"
+
+
+def test_ci_brackets_estimate_catches_mismatched_estimate():
+    rep = run_protocol(base_spec())
+    fake = replace(rep, ci_low=-0.01, ci_high=0.01, sharpe_diff=0.9)
+    chk = check_ci_brackets_estimate(fake)
+    assert not chk.ok
+    assert "之外" in chk.detail
+
+
+def test_ci_brackets_estimate_catches_reversed_bounds():
+    rep = run_protocol(base_spec())
+    fake = replace(rep, ci_low=0.5, ci_high=-0.5)
+    chk = check_ci_brackets_estimate(fake)
+    assert not chk.ok
+    assert "颠倒" in chk.detail
+
+
+# ---------------------------------------------------------------- 条款 5：多重性声明
+
+def test_multiplicity_matches_when_declared_equals_actual():
+    chk = check_multiplicity_matches(base_spec(n_trials=3), actual_trials=3)
+    assert chk.ok
+    assert chk.name == "multiplicity_matches"
+
+
+def test_multiplicity_catches_underreported_trials():
+    chk = check_multiplicity_matches(base_spec(n_trials=1), actual_trials=4)
+    assert not chk.ok
+    assert "实际跑了 4" in chk.detail
+
+
+def test_multiplicity_rejects_zero_trials():
+    chk = check_multiplicity_matches(base_spec(), actual_trials=0)
+    assert not chk.ok
+    assert "< 1" in chk.detail
+
+
+# ---------------------------------------------------------------- 条款 6：失败期披露
+
+def test_failures_disclosed_when_report_matches_run():
+    run = SimpleNamespace(failures=[{"date": "2022-01-05"}])
+    rep = SimpleNamespace(failures=({"date": "2022-01-05"},))
+    chk = check_failures_disclosed(run, rep)
+    assert chk.ok
+    assert chk.name == "failures_disclosed"
+
+
+def test_failures_disclosed_catches_swallowed_periods():
+    run = SimpleNamespace(failures=[{"date": "d1"}, {"date": "d2"}])
+    rep = SimpleNamespace(failures=())
+    chk = check_failures_disclosed(run, rep)
+    assert not chk.ok
+    assert "被吞" in chk.detail
