@@ -1438,3 +1438,32 @@ python -X utf8 scripts\method_bench.py --out .tmp\sesoi\base
 python -X utf8 scripts\method_bench.py --out .tmp\sesoi\zero --buy-bp 0 --sell-bp 0
 python -X utf8 scripts\method_bench.py --out .tmp\sesoi\sesoi005 --sesoi 0.05
 ```
+
+### 9.6 补 5bp 中间梯度 + 探针容差指回同一张表（2026-12-29 追加，**不改任何对外数字**）
+
+外部复核意见：单点（10/20bp vs 0bp）只能支持"0.05 是合理候选"，不足以让这张表当"标准做法"——
+缺一个中间梯度，读者看不到 ΔSR 随费率移动的斜率。采纳。
+
+**新增实跑（5bp 买 / 10bp 卖，其余参数与另两遍完全一致）**：
+
+| 模式 | 方法 | Δann | ΔSR @5/10bp | ΔSR @10/20bp | 比值 |
+|---|---|---|---|---|---|
+| hard | minvar | +0.30% | **0.0236** | 0.0473 | 0.4999 |
+| hard | mvo | +0.46% | **0.0238** | 0.0476 | 0.5000 |
+| hard | ew | +0.09% | 0.0048 | 0.0095 | 0.5000 |
+| hard | erc | +0.06% | 0.0054 | 0.0107 | 0.4999 |
+| full | minvar | +0.32% | **0.0250** | 0.0499 | 0.4998 |
+| full | mvo | +0.47% | **0.0253** | 0.0505 | 0.4999 |
+| full | erc | +0.02% | 0.0021 | 0.0042 | 0.4997 |
+
+七行比值全部落在 **0.4997 – 0.5000**：线性不是断言，是实测。故 SESOI 候选取三档
+（0 / **0.025** @5-10bp / **0.05** @10-20bp），并写明"梯度线性只在'费率 × 名义换手'的线性成本假设下成立，
+引入非线性冲击须重跑而非插值"。
+
+**探针容差与表的对齐**：`quantproof/probes.py` 的 `DEFAULT_TOL_SHARPE` 注释改为指回
+`docs/sesoi-成本反推.md`，并写明"0.05 对齐 10/20bp 档的成本折算量级；费率变化时容差同比例移动"——
+消除"SESOI 有敏感性论证、探针容差没有"的不对称。
+
+**边界写死**：该表是**协议的输入，不是协议的默认**。`build_report` / `run_protocol` 不读表、
+不自动填值；三档都只能由调用方显式传入并引用推导来源。文档侧（`docs/sesoi-成本反推.md` 新增 §4.2、
+`quantproof/README.md`、`docs/PROTOCOL-IMPLEMENTATION.md`、`docs/effect_absent-迁移说明.md`）同步这一表述。
