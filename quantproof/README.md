@@ -47,27 +47,52 @@ report = build_report(run, spec)
 
 ## 协议自检（`PROTOCOL.md` 里能跑的部分）
 
-`run_protocol` 负责"算得对"，`protocol_checks` 负责"没被偷改"——三条可机检的条款：
+`run_protocol` 负责"算得对"，`protocol_checks` 负责"没被偷改"——六条能真正抓到错的条款：
 
 | 检查 | 条款 | 它抓什么 |
 | --- | --- | --- |
 | `check_registration_order` | 登记必须早于第一次查看结果 | 先看到好结果、再补一份"预注册" |
 | `check_spec_frozen` | 实跑规格必须等于预注册指纹 | 跑完发现不显著，回头把 `w_max` 调松 |
 | `check_report_completeness` | PASS 必须带齐区间/校正 p/MDE | 拿一个没有区间支撑的点估计当结论 |
+| `check_ci_brackets_estimate` | 点估计必须落在自己报的区间里 | 区间与点估计来自不同样本或口径 |
+| `check_multiplicity_matches` | 声明的 `m` 必须等于实际检验数 | 中途追加检验却没更新 `m`，校正阈值算松 |
+| `check_failures_disclosed` | 失败期必须进报告 | 把"某些期根本没解出来"藏成零收益 |
 
 ```python
-from quantproof import assert_protocol, check_registration_order, check_spec_frozen
+from quantproof import assert_protocol, check_multiplicity_matches, run_protocol
 
+rep = run_protocol(spec)
 assert_protocol([
-    check_registration_order(registry=Path("docs/prereg/deadline.md"),
-                             result=Path("outputs/v2/summary.csv")),
-    check_spec_frozen(spec, expected=recorded_fingerprint),
+    check_ci_brackets_estimate(rep),
+    check_multiplicity_matches(spec, actual_trials=4),   # 你这批实际跑了几个检验就写几
+    check_failures_disclosed(run, rep),
 ])   # 任一不满足即抛，不"报个警告继续跑"
 ```
 
 **边界**：登记顺序比对的是文件 mtime，而 mtime 可以被 `touch`、复制、解包改写。
 所以这条是**防误操作的自检**，不是防篡改的保证——真正的时间证据在 git（提交时间与 tag）。
 `PROTOCOL.md` 里没有对应函数的条款，一律仍是"协议要求"，不视为"仓库已实现"。
+**逐条对照（33 条里哪 11 条能跑、哪 13 条不做及原因）见 `docs/PROTOCOL-IMPLEMENTATION.md`。**
+
+## 构建与分发（故意不发 PyPI）
+
+本包**不发布到 PyPI**，只在仓库内以源码身份使用。想拿到 wheel 就本地构建：
+
+```text
+python -m pip wheel ./quantproof --no-build-isolation --no-deps -w dist
+```
+
+（阶段 2 实测产物 `quantproof-0.1.0-py3-none-any.whl`，27,515 B。）
+
+**为什么不发**：
+
+1. 发包是不可逆的公开动作，包名一旦占用无法收回；
+2. 论文与投稿信引用的是**仓库路径**，再开一个分发面会让"哪个是权威来源"变成新问题；
+3. 装上 wheel 并不能直接跑通一个研究案例——还需要行情缓存与数据层，给一个"装得上但跑不动"的包，
+   比不给入口更糟。
+
+根目录**也刻意不放 `pyproject.toml`**：放了会让外部读者以为 `pip install git+https://…` 可用，
+而实际要装依赖、要有 `data/` 缓存。**宁可少一个看起来漂亮的入口，不多一个跑不起来的入口。**
 
 ## 判决规则（写死，可测）
 
