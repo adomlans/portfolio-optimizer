@@ -1492,3 +1492,31 @@ python -X utf8 scripts\method_bench.py --out .tmp\sesoi\sesoi005 --sesoi 0.05
 - `docs/effect_absent-迁移说明.md`：新增 §2.1「旧标签 → 新标签对照（不可互换）」；§5 容差段改为"必须显式传"。
 - `quantproof/README.md`、`docs/PROTOCOL-IMPLEMENTATION.md`、根 `README.md`：同步 tol 无默认、278 用例、比值读法。
 - 对外数字零改动；阶段 4 产物不重跑；已投 docx/pdf 与 `PAPER.md` 不动；tag `v1.1.2` 不前移。
+
+### 9.8 外部"准研究级缺陷清单"逐条核验（2026-12-29 追加，**不改任何对外数字**）
+
+外部 AI 对该项目给出一份"缺陷 / 改进"清单，主体六条。按"不盲从、以原件与实测为准"逐条核对，
+结论为 **3 条事实错误 / 2 条半成立 / 1 条成立 / 2 条成立但无需求**。
+
+| # | 外部主张 | 核验结论 | 证据（文件:行） |
+|---|---|---|---|
+| 1 | μ 只用历史均值，未用收缩 / Black-Litterman / 风险平价缓解 | **成立** | `src/estimate.py`：样本均值 × 252；`quantproof/estimate.py` 同口径。但"μ 预测力不足"是本仓**主结论**（oracle / 动量复合 / 宏观择时探针均为负），属已证伪路线，不是遗漏 |
+| 2 | 未采用 Ledoit-Wolf 收缩 / 因子模型协方差 / 半协方差，Σ 病态无正则化 | **事实错误** | `src/shrinkage.py`：对角目标收缩 + 验证集选 δ；`quantproof/estimate.py`：收缩 + 交付 `min_eig` / `cond` 诊断，并写明"更聪明的 target 需要预注册、不藏在估计器里"。不是 Ledoit-Wolf 解析 λ，但绝不是"没做" |
+| 3 | 换手未内化进优化目标，只事后扣成本 | **对 V1 事实错误；对 quantproof 成立** | `src/model.py`：`turnover_penalty(w, w_prev, γ) = γ·‖w − w_prev‖₁`，`min_variance` / `risk_aversion` / `te_enhance` 三个目标均加入该项；`quantproof/optimize.py`：明写"当前版本未加换手惩罚，保留参数用于扩展"——这是刻意的干净基线 |
+| 4 | 时点成分股名单与行业分类未入仓，外部评审者无法独立复现 | **事实错误** | `data/pit_rosters.csv`（599 行 / 549 只）、`data/index_cons_snapshot.csv`、`data/industry_map*.csv`、`data/limit_table.csv`、`data/probe_limit_days.csv` 均已入仓；`.gitignore` 只排除 `data/prices/`（约 1100 个 csv.gz），并另有 `prices_manifest.csv` + `prices_fetch_log.csv` 入仓 |
+| 5 | 扩围至 549 只个股，Σ 接近病态 | **口径误读** | 549 是**数据资产口径**（`README.md:134`：599 行 = 549 只），策略范围按 `in_membership=1` 切为 **300 只**（`README.md:893`）。"策略池扩到 549 只"不成立 |
+| 6 | 多重检验不透明，缺 Harvey-Liu haircut | **半成立** | 已声明 `m` 且断言"声明值 == 实际检验数"，REVISION_LOG 逐轮记录尝试；但**未做按尝试间相关性加权的 haircut**。真缺口，个人研究难彻底解决 |
+| 7 | 成本模型只有固定比例，无价差 / 冲击 / 流动性差异 | 成立但**已写进局限** | 线性买 10bp / 卖 20bp；`docs/sesoi-成本反推.md` §5 第 6 条已写"非线性冲击必须重跑，不得三点插值"。本仓无盘口与成交量微结构数据，做不出真模型 |
+| 8 | 缺稀疏矩阵 / 热启动 / GPU 自举，数千只规模不可扩展 | 成立但**无需求** | 300 只、日频、个人作品集；不追机构生产规模 |
+
+**三条事实错误的共同源头**：`src/estimate.py` 的旧注释"进阶 TODO：样本少、Sigma 病态时，加协方差收缩
+（shrinkage）估计"在阶段 3 完成后未清理，外部评审据此推断"收缩没做"。本轮改为指向
+`src/shrinkage.py` 与 `BacktestConfig.delta`（**仅注释，不改任何逻辑**）。
+
+**结论定性**：外部"这是优秀的审计框架、不是稳健决策框架"一句，判断本身成立；但它把**本仓的主结论**
+（μ 预测力不足 → alpha 路线封死）误读成了"未解决的缺陷"。已写进论文的负结果不是 bug。
+
+**落地**：
+- `src/estimate.py`：过时 TODO 改为口径说明 + 指路（注释，零逻辑改动）。
+- 本节：核验结论留档。对外数字零改动；阶段 4 产物不重跑；已投 docx/pdf 与 `PAPER.md` 不动；tag `v1.1.2` 不前移。
+- 后续若推进"Ledoit-Wolf 解析 λ 对照"与"收缩型 μ（James-Stein）探针"，各自独立预注册，不并入本节。
