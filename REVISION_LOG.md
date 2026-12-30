@@ -1764,3 +1764,36 @@ tag `v1.1.2` 剥皮仍 `515d02f4...`，不前移；无新增测试用例，计�
 默认分支仍为 `dropna`，`ffill` 是显式预注册口径，不会成为默认。
 诊断产物：`.tmp/r2_diag.csv`（列/行）、`.tmp/r2_sigma_diag_r2.csv` 与 `_dropna.csv`（协方差）、
 `.tmp/g23_band_feasibility_v13.csv`（v1.3 门禁），均 gitignored。
+
+## 9.14 窗口对齐施工：`--align ffill` 实现 + 零破坏复证（2026-12-30）
+
+按预注册 v1.3 §7 施工 `scripts/method_bench.py`：
+
+- `run_path` 增 `align` 参数（默认 `dropna`，逐值不变）；
+- `ffill` 分支实现 R2 五条：窗长 251 行 → 列保留 = 窗口起点有价 且 原始有价 ≥ `min_obs`
+  → 列内 `ffill()`（无 `bfill`）→ `pct_change` 后只丢首行 → `n_obs` 恒 `warmup`；
+- `_mark` 增 `n_obs` 字段，逐期留痕；
+- CLI 增 `--align {dropna,ffill}`；`suffix` 增 `_ffill`；`spec_fingerprint` 增 `align`；
+- `report.md` 头部条件性输出「口径对齐证据」行（逐期 `n_obs` 与 `warmup` 比对）。
+
+**零破坏复证（HEAD 版 vs 改造版，`--periods 3 --modes full --bootstrap 200`）**：
+`returns_full.csv` 252 格最大绝对差 **1.006e-16**，12 格非零（浮点累加顺序噪声）；
+`summary.csv` 的 `verdict` / `interpretation` / `status` / `n_periods` 全同。
+
+**summary 的 1e-15 不是改动证据**（本轮新立的对照方法）：同一份代码跑两次，
+`returns` 差同样 1.006e-16，summary 各列已达 `ann` 1.28e-15 / `ci_low` **4.33e-15**；
+而 HEAD-vs-改造版是 `ann` 8.88e-16 / `ci_low` **3.99e-15**——**小于同代码两跑**。
+结论：summary 的末位抖动来自求解器与 bootstrap 的运行间浮点，与改动无关。
+**判断改动是否零破坏，应看 `returns` 逐格 + 与「同代码两跑」的抖动量级对照，不要用 summary 的绝对阈值卡。**
+
+**自查出的一个真问题（§1.3 已补记）**：`align_violation` 分支在当前架构下**不可达**。
+`build_context` 构造决策期时已保证每期 `i >= warmup`（实测 `warmup = 250 / 600 / 1000`
+时首期 `i` 为 271 / 600 / 1000，`hist` 恒 `warmup + 1` 行），R2 列规则又保证只丢首行，
+故 `n_obs` 恒等于 `warmup`。它是未来口径变更的 fail-closed 防线，**不是本轮验证手段**；
+真正的证据是 `n_obs` 逐期留痕（实测两臂恒 250、report 输出「全部期一致」）。
+把不可达的安全分支当成"已防住"是常见错误，这条留档就是为了不犯它。
+
+**验证记录**：`--align ffill --periods 3` 跑通，`report.md` 输出「n_obs = 250；恒等于 warmup = 250。全部期一致」；
+`--periods 6` 下 pit/listed 两臂逐期 `n_obs` 均为 250、状态全 `ok`。
+测试计数维持 **309 passed**（本改动不新增用例：新口径的验证由 `probe_window_align.py` 承担）；
+`check-all` 三步通过、15 条白名单 FAIL 0；tag `v1.1.2` 不前移。
