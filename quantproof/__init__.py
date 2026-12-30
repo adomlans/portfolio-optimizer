@@ -28,6 +28,13 @@ from __future__ import annotations
 from .backtest import BacktestRun, run_backtest
 from .compare import MethodBench, run_methods
 from .constraints import ConstraintSet
+from .equivalence import (
+    PRIORITY,
+    VERDICT_CN,
+    EquivalenceVerdict,
+    equivalence_verdict,
+    is_equivalent,
+)
 from .errors import (
     DataError,
     FallbackUsed,
@@ -39,7 +46,13 @@ from .errors import (
 from .estimate import Estimate, Estimator
 from .methods import DEFAULT_METHODS, resolve_methods, risk_contribution
 from .optimize import OptimizationResult, solve
-from .probes import DEFAULT_TOL_SHARPE, ProbeVerdict, tost_equivalence
+from .probes import (
+    DEFAULT_TOL_SHARPE,
+    ProbeEquivalence,
+    ProbeVerdict,
+    probe_equivalence_verdict,
+    tost_equivalence,
+)
 from .protocol import run_protocol
 from .protocol_checks import (
     ProtocolCheck,
@@ -60,11 +73,14 @@ __all__ = [
     "DEFAULT_METHODS",
     "DEFAULT_TOL_SHARPE",
     "OBJECTIVES",
+    "PRIORITY",
     "TRADING_DAYS",
+    "VERDICT_CN",
     "BacktestRun",
     "BacktestSpec",
     "ConstraintSet",
     "DataError",
+    "EquivalenceVerdict",
     "Estimate",
     "Estimator",
     "EvidenceReport",
@@ -72,6 +88,7 @@ __all__ = [
     "InfeasibleError",
     "MethodBench",
     "OptimizationResult",
+    "ProbeEquivalence",
     "ProbeVerdict",
     "ProtocolCheck",
     "QuantProofError",
@@ -86,6 +103,9 @@ __all__ = [
     "check_registration_order",
     "check_report_completeness",
     "check_spec_frozen",
+    "equivalence_verdict",
+    "is_equivalent",
+    "probe_equivalence_verdict",
     "resolve_methods",
     "risk_contribution",
     "run_backtest",

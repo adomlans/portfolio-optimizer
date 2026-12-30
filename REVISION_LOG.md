@@ -2065,3 +2065,79 @@ tag `v1.1.2` 不前移。
 本轮**不产生任何新的经验结论**，只是把"怎么读一个等价性检验的落法"钉死。
 `H-U-001'` 的三层读法不变：**等价性被否定；方向为正；幅度完全不可信且受前视污染**。
 v2 的作用是让这套读法在代码里有唯一入口，而不是靠人事后解释。
+
+## 9.18 探针侧接入分层落法（`probe_equivalence_verdict`，2026-12-30）
+
+**类型**：方法论基础设施（只新增，不改 `tost_equivalence` 任何行为）
+**前序**：§9.17 把等价性落法定死为七档（`quantproof/equivalence.py`）。那种落法当时只有
+`scripts/probe_universe.py --verdict-rule v2` 一个调用者，**探针侧仍是三态口袋**。
+
+**摸清的事实（先核后做）**：`tost_equivalence` 现有**没有任何脚本调用**——
+全仓引用它的只有测试（`tests/test_quantproof_sesoi_probe.py`）与文档
+（`docs/PROTOCOL.md` §6、`docs/PROTOCOL-IMPLEMENTATION.md`、`quantproof/README.md`）。
+所以"接进调用侧"不是改一个现存脚本，而是**给探针侧补一个正经入口**。
+
+另核一条：`ProbeVerdict` 有 `PROBE_UNDECIDED` 常量，但 `tost_equivalence` 从不返回它
+（区间颠倒也返回 `FAIL`）。即实际只有 PASS/FAIL 两态，`FAIL` 承载了全部失败信息。
+
+### 一、做法（为什么改成只新增）
+
+`quantproof/report.py` 是论文引用的 v1 代码不能动，`tost_equivalence` 的 PASS/FAIL 语义
+是已投材料与既有文档的口径，也不能动。于是选择**桥接**：
+
+- `quantproof/probes.py` 新增 `probe_equivalence_verdict(rep, tol, probe="equal_weight", mde=None)`
+  → `ProbeEquivalence`；
+- 内部**先**调既有 `tost_equivalence`（原样拿 `ProbeVerdict`），**再**调
+  `equivalence_verdict` 分七档；
+- `ProbeEquivalence` 同时持有 `tost`（旧三态，读法与以前完全一致）与 `verdict`/`reason`
+  （新分层），**互不覆盖**；
+- `equivalent` 与 `tost_passed` 在**构造时**校验为同一布尔，不一致抛 `RuntimeError`。
+  这是本轮最值钱的一行：它把"两处判据漂移"从"以后某天有人发现两个结论打架"变成"当场报错"。
+
+`mde` 可不给：不给时"不知道分辨率"不当"分辨率不足"，落 `INDETERMINATE`。
+区间颠倒属数据错误：`tost_equivalence` 返回 `FAIL`，桥接**不吞**，让
+`equivalence_verdict` 的 `ValueError` 抛出来。
+
+### 二、导出
+
+`quantproof/__init__.py` 新增导出：`PRIORITY`、`VERDICT_CN`、`EquivalenceVerdict`、
+`equivalence_verdict`、`is_equivalent`（上一轮已存在但未导出）、`ProbeEquivalence`、
+`probe_equivalence_verdict`。`__all__` 同步，保持字母序。
+
+### 三、测试
+
+`tests/test_quantproof_probe_equivalence.py`，**18 个用例**：
+
+- **既有 TOST 语义未变**：PASS 场景仍 PASS、越界仍 FAIL、桥接里的 `tost` 与直接调
+  `tost_equivalence` 的对象**相等**（`==`）；
+- **H-U-001' 关键回归**：`(0.5843, 0.1658, 1.0267)` + tol 0.05 + mde 0.611 →
+  `EXCEEDS_SESOI_POS`，同时 `tost.verdict == FAIL`、reason 含"定量不可信"，两套结论并列；
+- 七档各一例（`EQUIVALENT`/`EXCEEDS_SESOI_POS`/`EXCEEDS_SESOI_NEG`/`DIFFERENCE_UNDETERMINED`/
+  `UNDERPOWERED`/`INDETERMINATE` 含 `mde=None` 与 `mde` 小两种）；
+- `test_equivalent_iff_tost_passed_random`：200 组随机区间断言两结论恒等；
+- `lo` 恰等于 `+tol` 不算超出；
+- `tol=None` → `TypeError`、`tol=0` → `ValueError`、区间颠倒 → `ValueError`；
+- `__str__` 同时带新档位与旧 TOST 标签；
+- 真 `EvidenceReport`（`run_protocol`）通路 smoke。
+
+### 四、文档
+
+- `docs/PROTOCOL.md` §7「与实现的对应」加"探针侧入口"一条（桥接做法 + 一致性不变量）；
+- `docs/PROTOCOL-IMPLEMENTATION.md` 已知缺口 2 追加"探针侧的分层落法（只新增）"；
+- `quantproof/README.md` 探针章节加一段七档用法示例，并写明 `tost_equivalence` 语义未变。
+
+### 五、门禁
+
+`ruff check` 通过（`line-length = 88` 口径下新文件零告警）；
+`repro.py check-all`：**344 passed, 1 warning**、15 条白名单 FAIL 0（326 → 344，新增 18 用例）；
+`README.md` 计数同步 326 → 344；tag `v1.1.2` 不前移。
+
+**已核非回归**：pytest 输出里那段 `faulthandler` 栈（collect 阶段 import 时打印）在
+**既有测试文件上同样出现**（`tests/test_quantproof_sesoi_probe.py` 对照组一致），
+系本机 cvxpy/ortools 版本的既有噪音，与本轮改动无关。
+
+### 六、对项目主线的含义（不越界）
+
+本轮**不产生任何新的经验结论**。它只保证：将来任何一次探针检验，`FAIL` 不再是一个
+无法区分"明确超出"与"什么都看不出"的黑箱，且新旧两套读法不会悄悄打架。
+对外材料仍未动（探针不进入 `EvidenceReport`，也不进入论文数字链）。

@@ -220,7 +220,7 @@ p 值不写校正状态，多重检验下不可比；MDE 缺失时，
 **快速开始**：
 ```text
 pip install -r requirements.txt
-python -m pytest tests -q        # 326 个用例
+python -m pytest tests -q        # 344 个用例
 streamlit run app.py             # 交互演示
 python -X utf8 scripts/repro.py check-all   # 统一入口（跨平台）：测试 + 页面自检 + 文档数字（等价于 CI）
 pwsh -File scripts\repro.ps1 check-all      # Windows 便利封装，同一批命令
@@ -328,7 +328,7 @@ python main.py --source real                        # γ 与 δ 全自动选
 python main.py --source real --fee 0.002            # 改费率
 python main.py --source real --gamma 0.005          # 手动指定 γ（默认 auto）
 streamlit run app.py                                # 交互演示（localhost:8501）
-python -m pytest tests -q                           # 跑测试（326 个用例）
+python -m pytest tests -q                           # 跑测试（344 个用例）
 python scripts/check_app.py                         # 页面回归（10 组策略×数据源 + V2 页）
 python scripts/stress_test.py                       # 压力测试（指数口径；首次加 --refresh 拉行情）
 ```
