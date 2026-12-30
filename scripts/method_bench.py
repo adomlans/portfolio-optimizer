@@ -144,7 +144,8 @@ def solve_method(method, mu, cov, buckets, bench_w, delta):
 
 
 # ---------------------------------------------------------------------- #
-def run_path(method, mode, ctx, delta, cov_mode=None, mu_mode=None, cov_delta=0.3):
+def run_path(method, mode, ctx, delta, cov_mode=None, mu_mode=None, cov_delta=0.3,
+             universe="pit", trace=None):
     """跑一条完整路径，返回 (日收益 Series, 失败列表, 成功期数, 末期诊断)。
 
     收益是**日频**：每个持有期按 t+1 开盘入场、逐日 close-to-close 累计，
@@ -153,6 +154,12 @@ def run_path(method, mode, ctx, delta, cov_mode=None, mu_mode=None, cov_delta=0.
 
     ``cov_mode`` / ``mu_mode`` 为 None 时是**阶段 4 的历史口径**（样本均值 +
     样本协方差 + 1e-8 岭），逐值不变；非 None 只给预注册对照用。
+
+    ``universe`` 默认 ``"pit"``（阶段 4 口径，逐值不变）；``"listed"`` 改为
+    「当期有收盘价的全部代码」，供预注册 H-U-001 用——该口径**不套
+    ``max_assets`` 截断**，因为池本身就是被放宽的对象，再截断会把它变成
+    另一套未登记的口径。``trace`` 非 None 时逐期 append 池只数与状态（只记录，
+    不参与任何数值计算）。
     """
     rets: dict = {}
     fails, diag = [], []
@@ -173,13 +180,27 @@ def run_path(method, mode, ctx, delta, cov_mode=None, mu_mode=None, cov_delta=0.
             for t in ts:
                 rets.setdefault(t, 0.0)
 
-        uni = [c for c in ctx["close"].columns
-               if bx.is_member(ctx["mem"], c, d)
-               and not np.isnan(ctx["close"].at[d, c])]
-        uni = sorted(uni)[: ctx["max_assets"]]
+        def _mark(status, n_uni=None, n_keep=None, _d=d):
+            """逐期留痕（只在 trace 非 None 时生效，不参与数值）。"""
+            if trace is not None:
+                trace.append({"date": str(_d.date()), "status": status,
+                              "n_uni": n_uni, "n_keep": n_keep})
+
+        if universe == "listed":
+            uni = [c for c in ctx["close"].columns
+                   if not np.isnan(ctx["close"].at[d, c])]
+            uni = sorted(uni)
+        elif universe == "pit":
+            uni = [c for c in ctx["close"].columns
+                   if bx.is_member(ctx["mem"], c, d)
+                   and not np.isnan(ctx["close"].at[d, c])]
+            uni = sorted(uni)[: ctx["max_assets"]]
+        else:
+            raise ValueError(f"未知 universe {universe!r}")
         if not uni:
             _flat()
             fails.append({"date": str(d.date()), "reason": "empty_universe"})
+            _mark("empty_universe", 0)
             continue
 
         hist = ctx["close"].loc[:d, uni].iloc[-(ctx["warmup"] + 1):]
@@ -189,6 +210,7 @@ def run_path(method, mode, ctx, delta, cov_mode=None, mu_mode=None, cov_delta=0.
         if len(ret) < ctx["min_obs"]:
             _flat()
             fails.append({"date": str(d.date()), "reason": "insufficient_history"})
+            _mark("insufficient_history", len(uni), len(keep))
             continue
 
         mu = ret.mean().to_numpy() * 252.0
@@ -229,17 +251,20 @@ def run_path(method, mode, ctx, delta, cov_mode=None, mu_mode=None, cov_delta=0.
             if not cands:
                 _flat()
                 fails.append({"date": str(d.date()), "reason": "no_industry_benchmark"})
+                _mark("no_industry_benchmark", len(uni), len(keep))
                 continue
             mbest = max(cands)
             age = (d.year - int(mbest[:4])) * 12 + (d.month - int(mbest[5:7]))
             if age > ctx["max_stale"]:
                 _flat()
                 fails.append({"date": str(d.date()), "reason": f"stale_industry({age}m)"})
+                _mark(f"stale_industry({age}m)", len(uni), len(keep))
                 continue
             bench_w = dict(ctx["bench_by_month"][mbest])
             if "UNMAPPED" in buckets or any(v is None for v in (ctx["code2bucket"].get(c) for c in keep)):
                 _flat()
                 fails.append({"date": str(d.date()), "reason": "missing_industry"})
+                _mark("missing_industry", len(uni), len(keep))
                 continue
 
         try:
@@ -247,6 +272,7 @@ def run_path(method, mode, ctx, delta, cov_mode=None, mu_mode=None, cov_delta=0.
         except MethodInfeasible as exc:
             _flat()
             fails.append({"date": str(d.date()), "reason": str(exc), "action": "skip"})
+            _mark(str(exc), len(uni), len(keep))
             continue
 
         target = dict(zip(keep, wv))
@@ -261,6 +287,7 @@ def run_path(method, mode, ctx, delta, cov_mode=None, mu_mode=None, cov_delta=0.
         if problems:
             _flat()
             fails.append({"date": str(d.date()), "reason": "; ".join(problems), "action": "skip"})
+            _mark("check_constraints: " + "; ".join(problems), len(uni), len(keep))
             continue
 
         # 限价 / 停牌：不可交易的名维持原权重
@@ -331,6 +358,7 @@ def run_path(method, mode, ctx, delta, cov_mode=None, mu_mode=None, cov_delta=0.
                     w_cur = {c: v / tot for c, v in drift.items()}
         w = w_cur
         n_ok += 1
+        _mark("ok", len(uni), len(keep))
 
         if method == "erc":
             rc = risk_contribution(np.asarray(wv, dtype=float), cov)
@@ -436,6 +464,13 @@ def main() -> int:
     ap.add_argument("--industry-map", default="data/industry_map.csv")
     ap.add_argument("--bench-csv", default="data/bench_weights_full.csv")
     ap.add_argument("--bench-max-stale-months", type=int, default=3)
+    ap.add_argument(
+        "--universe",
+        default="pit",
+        choices=["pit", "listed"],
+        help="每期宇宙：pit（默认，阶段 4 口径：PIT 在册 ∩ 有收盘价，截到 max-assets）"
+             "/ listed（预注册 H-U-001 用：当期有收盘价的全部代码，不套 max-assets 截断）",
+    )
     ap.add_argument("--bootstrap", type=int, default=1000)
     ap.add_argument("--block", type=int, default=2)
     ap.add_argument("--seed", type=int, default=42)
@@ -494,6 +529,13 @@ def main() -> int:
 
     modes = [m.strip() for m in a.modes.split(",") if m.strip()]
     suffix = "" if (a.cov == "sample" and a.mu == "sample") else f"_{a.cov}_{a.mu}"
+    if a.universe != "pit":
+        suffix += f"_{a.universe}"
+    universe_desc = (
+        f"PIT 成员 ∩ 有收盘价，按代码排序取前 {a.max_assets} 只"
+        if a.universe == "pit"
+        else "当期有收盘价的全部代码（不套 max-assets 截断；预注册 H-U-001 口径）"
+    )
     payload, summary_rows, md_blocks = {}, [], []
 
     for mode in modes:
@@ -502,6 +544,7 @@ def main() -> int:
             s, f, n_ok, dg = run_path(
                 method, mode, ctx, a.delta,
                 cov_mode=a.cov, mu_mode=a.mu, cov_delta=a.cov_delta,
+                universe=a.universe,
             )
             rets_map[method] = s
             fails_map[method] = f
@@ -535,6 +578,7 @@ def main() -> int:
                 spec_fingerprint={
                     "mode": mode, "method": method, "delta": a.delta,
                     "cov": a.cov, "mu": a.mu, "cov_delta": a.cov_delta,
+                    "universe": a.universe,
                 },
             )
             rep = build_report(run, spec, sesoi=a.sesoi)
@@ -565,7 +609,7 @@ def main() -> int:
         "# 多方法统一基准（真实数据）",
         "",
         f"- 决策期：{ctx['decs'][0].date()} ~ {ctx['decs'][-1].date()}，共 {len(dates)} 期",
-        f"- 每期宇宙：PIT 成员 ∩ 有收盘价，按代码排序取前 {a.max_assets} 只",
+        f"- 每期宇宙：{universe_desc}",
         f"- 估计窗 {a.warmup} 日，调仓 {a.step} 日；MVO 的 δ = {a.delta}",
         f"- 成本：买 {FEE_BUY_BP:.0f}bp / 卖 {FEE_SELL_BP:.0f}bp；执行：t+1 开盘 + 限价拒单",
         "- 基准：池内等权、零成本、同一持有期",
