@@ -76,6 +76,10 @@ def main(argv=None) -> int:
     ap.add_argument("--bootstrap", type=int, default=1000)
     ap.add_argument("--block", type=int, default=20)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument(
+        "--align", default="dropna", choices=("dropna", "ffill"),
+        help="估计窗对齐：dropna=阶段4口径（H-U-001）；ffill=预注册 v1.3 R2（H-U-001'）",
+    )
     a = ap.parse_args(argv)
 
     mb.FEE_BUY_BP, mb.FEE_SELL_BP = float(a.buy_bp), float(a.sell_bp)
@@ -96,7 +100,7 @@ def main(argv=None) -> int:
     for name, universe in arms.items():
         tr = []
         s, fails, n_ok, _ = mb.run_path(
-            "mvo", "full", ctx, a.delta, universe=universe, trace=tr
+            "mvo", "full", ctx, a.delta, universe=universe, trace=tr, align=a.align
         )
         series[name] = s
         fails_log[name] = {"n_ok": n_ok, "n_fail": len(fails), "fails": fails}
@@ -149,6 +153,7 @@ def main(argv=None) -> int:
         "start": str(df.index[0].date()), "end": str(df.index[-1].date()),
         "base_arm": base, "test_arm": test, "sesoi": float(SESOI),
         "max_assets": int(a.max_assets), "bench": "PIT 池内等权（两臂共用）",
+        "align": str(a.align),
     }, "arms": {}, "pool": pool_stats, "fails": fails_log}
 
     for nm in names:
