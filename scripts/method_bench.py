@@ -145,7 +145,7 @@ def solve_method(method, mu, cov, buckets, bench_w, delta):
 
 # ---------------------------------------------------------------------- #
 def run_path(method, mode, ctx, delta, cov_mode=None, mu_mode=None, cov_delta=0.3,
-             universe="pit", trace=None):
+             universe="pit", trace=None, align="dropna"):
     """跑一条完整路径，返回 (日收益 Series, 失败列表, 成功期数, 末期诊断)。
 
     收益是**日频**：每个持有期按 t+1 开盘入场、逐日 close-to-close 累计，
@@ -158,8 +158,20 @@ def run_path(method, mode, ctx, delta, cov_mode=None, mu_mode=None, cov_delta=0.
     ``universe`` 默认 ``"pit"``（阶段 4 口径，逐值不变）；``"listed"`` 改为
     「当期有收盘价的全部代码」，供预注册 H-U-001 用——该口径**不套
     ``max_assets`` 截断**，因为池本身就是被放宽的对象，再截断会把它变成
-    另一套未登记的口径。``trace`` 非 None 时逐期 append 池只数与状态（只记录，
-    不参与任何数值计算）。
+    另一套未登记的口径。``trace`` 非 None 时逐期 append 池只数、保留只数与
+    有效观测行数（只记录，不参与任何数值计算）。
+
+    ``align`` 默认 ``"dropna"``（阶段 4 口径，逐值不变）；``"ffill"`` 是预注册
+    v1.3 的窗口对齐口径（``docs/预注册-窗口对齐-v1.3-2026-12-30.md`` §1 R2）：
+
+      1. 窗长 251 行（``-(warmup+1)``），收益观测 250 个；
+      2. 列保留 = 「窗口起点有价」且「列内原始有价天数 >= ``min_obs``」；
+      3. 列内 ``ffill()``（无 ``bfill``），停牌日收益记为 0；
+      4. ``pct_change`` 后 ``dropna()`` 只丢首行 → 行数恒为 ``warmup``；
+      5. ``min_obs`` 语义为「列向原始有价天数」（不是行向有效观测数，数值仍是 120）。
+
+    ``ffill`` 分支下若某期 ``n_obs != warmup``，记 ``align_violation`` 并计入失败，
+    **不得静默通过**——这是口径对齐本身的验证。
     """
     rets: dict = {}
     fails, diag = [], []
@@ -180,11 +192,11 @@ def run_path(method, mode, ctx, delta, cov_mode=None, mu_mode=None, cov_delta=0.
             for t in ts:
                 rets.setdefault(t, 0.0)
 
-        def _mark(status, n_uni=None, n_keep=None, _d=d):
+        def _mark(status, n_uni=None, n_keep=None, n_obs=None, _d=d):
             """逐期留痕（只在 trace 非 None 时生效，不参与数值）。"""
             if trace is not None:
                 trace.append({"date": str(_d.date()), "status": status,
-                              "n_uni": n_uni, "n_keep": n_keep})
+                              "n_uni": n_uni, "n_keep": n_keep, "n_obs": n_obs})
 
         if universe == "listed":
             uni = [c for c in ctx["close"].columns
@@ -204,13 +216,38 @@ def run_path(method, mode, ctx, delta, cov_mode=None, mu_mode=None, cov_delta=0.
             continue
 
         hist = ctx["close"].loc[:d, uni].iloc[-(ctx["warmup"] + 1):]
-        ret = hist.pct_change(fill_method=None)
-        keep = [c for c in uni if ret[c].notna().mean() >= 0.8]
-        ret = ret.loc[:, keep].dropna()
-        if len(ret) < ctx["min_obs"]:
+        if align == "ffill":
+            # 预注册 v1.3 §1 R2：列内 ffill + 窗口起点有价 + 原始有价 >= min_obs
+            first_ok = hist.iloc[0].notna() if len(hist) else pd.Series(dtype=bool)
+            n_raw = hist.notna().sum()
+            keep = [
+                c for c in uni
+                if bool(first_ok.get(c, False)) and int(n_raw[c]) >= ctx["min_obs"]
+            ]
+            ret = hist.loc[:, keep].ffill().pct_change(fill_method=None).dropna()
+        elif align == "dropna":
+            ret = hist.pct_change(fill_method=None)
+            keep = [c for c in uni if ret[c].notna().mean() >= 0.8]
+            ret = ret.loc[:, keep].dropna()
+        else:
+            raise ValueError(f"未知 align {align!r}")
+        n_obs = len(ret)
+        if n_obs < ctx["min_obs"]:
             _flat()
             fails.append({"date": str(d.date()), "reason": "insufficient_history"})
-            _mark("insufficient_history", len(uni), len(keep))
+            _mark("insufficient_history", len(uni), len(keep), n_obs)
+            continue
+        if align == "ffill" and n_obs != ctx["warmup"]:
+            # 安全失败：R2 的列规则（起点有价 + 原始有价 >= min_obs + 仅前向 ffill）
+            # 从构造上保证只丢首行，故 n_obs 应恒等于 warmup。
+            # 当前架构下这条分支**不可达**：build_context 构造 decs 时已保证每期
+            # i >= warmup（首期恰为 i == warmup），hist 恒为 warmup+1 行。
+            # 保留它只作未来口径变更（如缩短 warmup / 引入非连续窗口）的 fail-closed 防线，
+            # **不是**本轮的验证手段——真正的验证是 n_obs 逐期留痕进 trace 与报告。
+            _flat()
+            fails.append({"date": str(d.date()),
+                          "reason": f"align_violation(n_obs={n_obs})"})
+            _mark(f"align_violation(n_obs={n_obs})", len(uni), len(keep), n_obs)
             continue
 
         mu = ret.mean().to_numpy() * 252.0
@@ -358,7 +395,7 @@ def run_path(method, mode, ctx, delta, cov_mode=None, mu_mode=None, cov_delta=0.
                     w_cur = {c: v / tot for c, v in drift.items()}
         w = w_cur
         n_ok += 1
-        _mark("ok", len(uni), len(keep))
+        _mark("ok", len(uni), len(keep), n_obs)
 
         if method == "erc":
             rc = risk_contribution(np.asarray(wv, dtype=float), cov)
@@ -471,6 +508,14 @@ def main() -> int:
         help="每期宇宙：pit（默认，阶段 4 口径：PIT 在册 ∩ 有收盘价，截到 max-assets）"
              "/ listed（预注册 H-U-001 用：当期有收盘价的全部代码，不套 max-assets 截断）",
     )
+    ap.add_argument(
+        "--align",
+        default="dropna",
+        choices=["dropna", "ffill"],
+        help="历史窗对齐口径：dropna（默认，阶段 4 口径：行向 dropna，逐值不变）"
+             "/ ffill（预注册 v1.3 的 R2：列内 ffill、窗口起点有价、原始有价 >= min-obs，"
+             "停牌日收益记 0，有效观测恒为 warmup）",
+    )
     ap.add_argument("--bootstrap", type=int, default=1000)
     ap.add_argument("--block", type=int, default=2)
     ap.add_argument("--seed", type=int, default=42)
@@ -531,21 +576,35 @@ def main() -> int:
     suffix = "" if (a.cov == "sample" and a.mu == "sample") else f"_{a.cov}_{a.mu}"
     if a.universe != "pit":
         suffix += f"_{a.universe}"
+    if a.align != "dropna":
+        suffix += f"_{a.align}"
     universe_desc = (
         f"PIT 成员 ∩ 有收盘价，按代码排序取前 {a.max_assets} 只"
         if a.universe == "pit"
         else "当期有收盘价的全部代码（不套 max-assets 截断；预注册 H-U-001 口径）"
     )
+    align_desc = (
+        "行向 dropna（阶段 4 口径；行数随最缺票的列塌缩）"
+        if a.align == "dropna"
+        else f"列内 ffill（预注册 v1.3 R2：窗口起点有价 且 原始有价 ≥ {a.min_obs} 日，"
+             "停牌日收益记 0，有效观测恒为 warmup）"
+    )
     payload, summary_rows, md_blocks = {}, [], []
+    align_nobs, align_skips = set(), []
 
     for mode in modes:
         rets_map, fails_map, diag_map, ok_map = {}, {}, {}, {}
         for method in METHODS:
+            tr = [] if a.align == "ffill" else None
             s, f, n_ok, dg = run_path(
                 method, mode, ctx, a.delta,
                 cov_mode=a.cov, mu_mode=a.mu, cov_delta=a.cov_delta,
-                universe=a.universe,
+                universe=a.universe, align=a.align, trace=tr,
             )
+            if tr:
+                align_nobs.update(x["n_obs"] for x in tr if x["n_obs"] is not None)
+                align_skips += [{"method": method, "date": x["date"], "status": x["status"]}
+                                for x in tr if x["status"] != "ok"]
             rets_map[method] = s
             fails_map[method] = f
             diag_map[method] = dg
@@ -578,7 +637,7 @@ def main() -> int:
                 spec_fingerprint={
                     "mode": mode, "method": method, "delta": a.delta,
                     "cov": a.cov, "mu": a.mu, "cov_delta": a.cov_delta,
-                    "universe": a.universe,
+                    "universe": a.universe, "align": a.align,
                 },
             )
             rep = build_report(run, spec, sesoi=a.sesoi)
@@ -610,6 +669,7 @@ def main() -> int:
         "",
         f"- 决策期：{ctx['decs'][0].date()} ~ {ctx['decs'][-1].date()}，共 {len(dates)} 期",
         f"- 每期宇宙：{universe_desc}",
+        f"- 历史窗对齐：{align_desc}",
         f"- 估计窗 {a.warmup} 日，调仓 {a.step} 日；MVO 的 δ = {a.delta}",
         f"- 成本：买 {FEE_BUY_BP:.0f}bp / 卖 {FEE_SELL_BP:.0f}bp；执行：t+1 开盘 + 限价拒单",
         "- 基准：池内等权、零成本、同一持有期",
@@ -620,6 +680,22 @@ def main() -> int:
         ),
         "",
     ]
+    if a.align == "ffill":
+        nobs_txt = "、".join(str(x) for x in sorted(align_nobs)) or "（无）"
+        lines += [
+            (
+                f"- **口径对齐证据**：逐期有效观测 n_obs = {nobs_txt}；"
+                f"R2 要求恒等于 warmup = {a.warmup}。"
+                + ("**未对齐**，见下方跳过明细。" if sorted(align_nobs) != [a.warmup]
+                   else "全部期一致。")
+            ),
+            (
+                f"- 跳过期（含 `align_violation`）：{len(align_skips)} 条"
+                + ("" if not align_skips else
+                   "；" + "；".join(f"{x['date']} {x['method']} {x['status']}" for x in align_skips[:10]))
+            ),
+            "",
+        ]
     for mode in modes:
         lines += [f"## {MODES_CN.get(mode, mode)}", ""]
         lines += ["| 方法 | 状态 | 年化 | 超额(比值/差值) | 95%区间(夏普差) | 夏普差 | p_adj | MDE(夏普差) | 判决 | 跳过期 |",
