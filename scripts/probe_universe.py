@@ -34,6 +34,8 @@ sys.path.insert(0, str(_REPO))
 
 import method_bench as mb
 
+from quantproof.equivalence import equivalence_verdict
+
 TRADING_DAYS = 252
 # 买 10bp / 卖 20bp 档的 SESOI，同时是 TOST 的等价界 δ（预注册 §1 / §3）
 SESOI = 0.05
@@ -79,6 +81,13 @@ def main(argv=None) -> int:
     ap.add_argument(
         "--align", default="dropna", choices=("dropna", "ffill"),
         help="估计窗对齐：dropna=阶段4口径（H-U-001）；ffill=预注册 v1.3 R2（H-U-001'）",
+    )
+    ap.add_argument(
+        "--verdict-rule", default="legacy", choices=("legacy", "v2"),
+        help=(
+            "落法规则：legacy=短路顺序（H-U-001/H-U-001' 归档口径，默认，保证历史可复现）；"
+            "v2=quantproof.equivalence 的定死优先级（新检验必须用这个）"
+        ),
     )
     a = ap.parse_args(argv)
 
@@ -185,22 +194,42 @@ def main(argv=None) -> int:
     }
     exec_guard = bool(n_ins[test] - n_ins[base] > 5)
 
-    if exec_guard:
-        verdict = "EXECUTOR_INFEASIBLE"
-    elif tost_pass:
-        verdict = "PASS"
-    elif mde > SESOI:
-        verdict = "UNDERPOWERED"
-    elif hi < 0.0 or lo > 0.0:
-        verdict = "FAIL"
+    if a.verdict_rule == "v2":
+        # 预注册 v1.3 §3.2.1 之后的统一落法：定性只看区间相对 ±SESOI 的位置，
+        # MDE 只在区间跨 0 时用来区分"精度不足"与"精度够但无证据"。
+        ev = equivalence_verdict(
+            effect=dsr_ex, ci_low=lo, ci_high=hi, tol=SESOI, mde=mde,
+            executor_infeasible=exec_guard,
+        )
+        verdict = ev.verdict
+        verdict_cn = ev.cn
+        verdict_reason = ev.reason
     else:
-        verdict = "不可判定"
+        # legacy：H-U-001 / H-U-001' 归档结果所用口径，保留以复现历史产物。
+        if exec_guard:
+            verdict, verdict_cn = "EXECUTOR_INFEASIBLE", "执行层失效，不给假设判定"
+        elif tost_pass:
+            verdict, verdict_cn = "PASS", "等价成立（偏差在容差内）"
+        elif mde > SESOI:
+            verdict, verdict_cn = "UNDERPOWERED", "分辨率不足（MDE 大于容差）"
+        elif hi < 0.0 or lo > 0.0:
+            verdict, verdict_cn = "FAIL", "差异存在，方向按区间符号"
+        else:
+            verdict, verdict_cn = "不可判定", "区间跨 ±SESOI"
+        verdict_reason = (
+            "legacy 短路落法：EXECUTOR_INFEASIBLE → PASS → UNDERPOWERED(MDE>δ) → "
+            "FAIL(区间不含 0) → 不可判定。该顺序会让「区间明确超出 ±δ」被 MDE 抢先判成 "
+            "UNDERPOWERED；新检验请用 --verdict-rule v2。"
+        )
 
     crit["verdicts"] = {
         "H-U-001": {
             "dsr": dsr_ex, "dsr_ci": [lo, hi], "dsr_mde_approx": mde,
             "p_low": p_low, "p_up": p_up, "tost_pass": tost_pass,
             "verdict": verdict,
+            "verdict_cn": verdict_cn,
+            "verdict_reason": verdict_reason,
+            "verdict_rule": a.verdict_rule,
             "exec_guard_triggered": exec_guard,
             "n_insufficient_history": n_ins,
             "dsr_usable": (not exec_guard),
@@ -249,38 +278,37 @@ def main(argv=None) -> int:
         f"| MDE(≈)（2.8 × std(配对 ΔSR)） | {mde:.3f} |",
         f"| TOST p（H0: Δ ≤ −{SESOI:.2f}） | {p_low:.4f} |",
         f"| TOST p（H0: Δ ≥ +{SESOI:.2f}） | {p_up:.4f} |",
+        f"| 落法规则 | `{a.verdict_rule}` |",
         "",
         (
-            f"**H-U-001 → {verdict}**：等价界 δ = {SESOI:.2f}；两条单侧 p 分别 "
+            f"**H-U-001 → {verdict}**（{verdict_cn}）：等价界 δ = {SESOI:.2f}；两条单侧 p 分别 "
             f"{p_low:.4f} / {p_up:.4f}（均需 < {ALPHA:.2f}）→ "
             f"{'等价成立' if tost_pass else '等价不成立'}；"
-            f"MDE(≈) = {mde:.3f} {('>' if mde > SESOI else '≤')} δ"
-            + (
-                "，故按预注册 §3 记 **UNDERPOWERED：未检出超出 SESOI 的差异，且本区间对该效应量无分辨力**"
-                if verdict == "UNDERPOWERED" else ""
-            )
-            + (
-                "，区间不跨 0 → **差异存在**（方向：" + crit["verdicts"]["H-U-001"]["direction"] + "）"
-                if verdict == "FAIL" else ""
-            )
-            + (
-                "，区间跨 0 且跨 ±δ → **不可判定**" if verdict == "不可判定" else ""
-            )
-            + (
-                f"；**执行层失效**：insufficient_history 期数 listed {n_ins['listed']}"
-                f" vs pit {n_ins['pit300']}（差 {n_ins['listed'] - n_ins['pit300']} > 5）。"
-                "失败来自 run_path 历史窗 `ret.loc[:, keep].dropna()` 的行向全丢——"
-                "池子从 300 只放到 500 只后，只要有一只票缺一天，整行就被丢弃，有效观测被压到"
-                " min_obs 以下。**失败原因是数据对齐，不是宇宙放宽的效应，ΔSR 数字不得解读**；"
-                "H-U-001 记「未完成、执行层受阻」，须先裁决历史窗口径"
-                if exec_guard else ""
-            )
-            + "。"
+            f"MDE(≈) = {mde:.3f} {('>' if mde > SESOI else '≤')} δ。"
         ),
         "",
+        f"> {verdict_reason}",
+        "",
+        *(
+            [
+                (
+                    f"> **执行层失效**：insufficient_history 期数 listed {n_ins['listed']}"
+                    f" vs pit {n_ins['pit300']}（差 {n_ins['listed'] - n_ins['pit300']} > 5）。"
+                    "失败来自 run_path 历史窗 `ret.loc[:, keep].dropna()` 的行向全丢——"
+                    "池子从 300 只放到 500 只后，只要有一只票缺一天，整行就被丢弃，有效观测被压到"
+                    " min_obs 以下。**失败原因是数据对齐，不是宇宙放宽的效应，ΔSR 数字不得解读**；"
+                    "H-U-001 记「未完成、执行层受阻」，须先裁决历史窗口径。"
+                ),
+                "",
+            ]
+            if exec_guard
+            else []
+        ),
         (
-            "> 二值判定，不写「接近等价」。PASS 才是「宇宙放宽不改变结论」；"
-            "UNDERPOWERED 只能说「本区间分辨不出」，不得写成等价。"
+            "> 二值判定，不写「接近等价」。`EQUIVALENT`/`PASS` 才是「宇宙放宽不改变结论」；"
+            "`UNDERPOWERED` 只能说「本区间分辨不出」，不得写成等价；"
+            "`EXCEEDS_SESOI_POS/NEG` 只说明差异明确超出容差，**不说明幅度可信**（看 MDE），"
+            "也不说明策略更优。"
         ),
         "",
         "## 口径自检",

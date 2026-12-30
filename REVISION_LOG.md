@@ -1956,3 +1956,112 @@ listed 池中位 507 只、含大量小盘与边缘标的，MVO 在高维池上�
 
 `ruff check` 通过；`repro.py check-all`：**309 passed, 1 warning**、15 条白名单 FAIL 0；
 tag `v1.1.2` 不前移。实跑耗时约 0.9 分钟（两臂 81 期 + 1000 次配对块自举）。
+
+## 9.17 等价性落法 v2：把优先级定死（2026-12-30）
+
+**类型**：方法论基础设施（新增，不改既有判定逻辑）
+**触发**：`H-U-001'` 归档判定为 `UNDERPOWERED`，但 `MDE > δ`（0.611 > 0.05）与
+「区间不含 0」（CI 下界 +0.1658 > 0）**同时成立**，而预注册 §3 五个标签未规定优先级，
+脚本按代码顺序取了前者。判定未改（"不按结果选口径"），但登记了语义成本：
+`UNDERPOWERED` 原意是"本区间无分辨力"，而本案等价性已被**明确否定**，标成"分辨不出"会误导。
+
+**本轮做的事**：把这条空缺从文档层升级为代码中的单一实现，**只新增、不改既有**。
+
+### 一、判据原则
+
+> **定性结论（是否等价 / 是否超出）只看区间相对 ±tol 的位置；**
+> **MDE 只描述幅度估计的精度，不参与定性判决。**
+
+派生出两条必须守的推论：
+1. `mde` 缺失时"不知道分辨率"不能当"分辨率不足"，退化到 `INDETERMINATE`；
+2. 第 3/4 档（超出容差）用**严格**不等式，`ci_low` 恰好等于 `+tol` 不算超出。
+
+### 二、为什么不合并两套标签
+
+全仓 12 个文件提及这些标签，但**只有两套真实实现**：
+
+1. `quantproof/report.py:210-253`（显著性体系：`PASS` / `NOT_SIGNIFICANT` + interpretation
+   细分 `robust` / `effect_below_sesoi` / `effect_absent` / `underpowered` / `unresolved`）。
+   **已做对**：`underpowered` 要求区间跨 0 且 `best_case ≥ MDE`，且 `best_case < sesoi`
+   时给等价性结论。**但它是论文引用的 v1 代码，审稿期 + v1 冻结，不能改。**
+2. `scripts/probe_universe.py`（等价性 TOST 体系：`PASS` / `UNDERPOWERED` / `FAIL` / 不可判定）。
+
+这是两个不同统计问题（显著性 vs 等价性），不该强行合并成一套标签。缺口只有一处：
+**等价性不成立时，差异到底处于什么状态没有分层。** 故新建 `quantproof/equivalence.py`
+补这个缺口，并复用与 `probes.tost_equivalence` 逐字相同的判据 `is_equivalent`，
+避免出现第二套判据。
+
+### 三、七档落法（顺序即优先级，命中即停）
+
+| # | 判定 | 条件 |
+|---|---|---|
+| 1 | `EXECUTOR_INFEASIBLE` | 执行层门禁触发，不看数字 |
+| 2 | `EQUIVALENT` | 区间整段在 `[-tol, +tol]` 内 |
+| 3 | `EXCEEDS_SESOI_POS` | `ci_low > +tol` |
+| 4 | `EXCEEDS_SESOI_NEG` | `ci_high < -tol` |
+| 5 | `DIFFERENCE_UNDETERMINED` | 不含 0 但跨 ±tol 边界 |
+| 6 | `UNDERPOWERED` | 跨 0 且 `mde > tol` |
+| 7 | `INDETERMINATE` | 跨 0 且 `mde ≤ tol` 或 `mde` 缺失 |
+
+本案（lo +0.1658、hi +1.0267、tol 0.05、mde 0.611）在 v2 下落 **`EXCEEDS_SESOI_POS`**，
+reason 同时保留"**定量不可信**"（MDE 0.611 与点估计 0.584 同量级）。
+
+### 四、零破坏与回归证据
+
+`scripts/probe_universe.py` 新增 `--verdict-rule {legacy,v2}`，**默认 `legacy`**
+以复现 `H-U-001` / `H-U-001'` 归档产物。实跑（`--align ffill`，bootstrap 1000 / block 20 / seed 42）：
+
+| 规则 | verdict | ΔSR | CI | MDE | p_low / p_up |
+|---|---|---|---|---|---|
+| 归档（009e30d） | `UNDERPOWERED` | +0.5843 | [+0.1658, +1.0267] | 0.611 | 0.0000 / 0.9950 |
+| `legacy` 重跑 | `UNDERPOWERED` | +0.5843 | [+0.16575609, +1.02674801] | 0.611 | 0.0000 / 0.9950 |
+| `v2` 重跑 | `EXCEEDS_SESOI_POS` | +0.5843 | [+0.1658, +1.0267] | 0.611 | 0.0000 / 0.9950 |
+
+三次数字逐位一致（差 ≤1e-15，仅 float 表示差异）。**落法变了、数据没变**——
+证明本轮修的是读法而非结果，legacy 分支零破坏。
+
+### 五、迁移纪律（旧标签不可互换）
+
+`H-U-001'` 归档判定**保持 `UNDERPOWERED` 不变**，不改写历史。对照要点：
+
+- `UNDERPOWERED`（区间已完全超出 ±δ）↔ `EXCEEDS_SESOI_POS`：**不可互换**
+  （前者读"没发现"，后者读"发现且超出"）；
+- `FAIL`（区间不含 0）↔ 第 3/4 或第 5：**不可互换**（`FAIL` 不区分是否超出容差）；
+- `不可判定` ↔ 第 5/6/7：**不可互换**；
+- `PASS` ↔ `EQUIVALENT`：同义，但引用须注明规则版本。
+
+引用时两个标签都不得单独使用，必须带"哪一版规则"。**对外材料不受影响**：
+relaxed 数字按 §9.16 从未进 `README.md` / `PAPER.md`，本次只改内部落法。
+
+### 六、测试
+
+`tests/test_quantproof_equivalence.py` **17 个用例**，关键项：
+
+- `test_regression_h_u_001_prime_case`：本案必须落 `EXCEEDS_SESOI_POS` 而非
+  `UNDERPOWERED`，reason 含 "MDE" 与 "定量不可信"；
+- `test_equivalent_verdict_iff_is_equivalent`：`EQUIVALENT` 与 `is_equivalent` 完全同判；
+- `test_is_equivalent_matches_tost_equivalence_predicate`：200 组随机区间与
+  `lo >= -tol and hi <= tol` 逐字一致（防止两套判据漂移）；
+- `test_boundary_exactly_at_tol_is_not_exceeds`、`test_executor_infeasible_beats_everything`、
+  `test_indeterminate_when_mde_missing_and_spans_zero`。
+
+### 七、文档
+
+- `docs/PROTOCOL.md` 新增 **§7 等价性检验的落法优先级**：规则表 + 判据原则 +
+  「与实现的对应」+ 「旧→新标签不可互换」迁移表 + 待办；
+- `docs/等价性落法-v2-2026-12-30.md`：裁决记录、零破坏证据、迁移纪律、复现命令；
+- `docs/预注册-窗口对齐-v1.3-2026-12-30.md` §3.2.1 追加"已落地"补记（冻结原文不动），
+  注明 v2 下同一数据落 `EXCEEDS_SESOI_POS`、与归档 `UNDERPOWERED` 不可互换、新检验用 `v2`。
+
+### 八、门禁
+
+`ruff check` 通过（`I001` 已按 import 分组修掉：`method_bench` 与 `quantproof.*` 之间空行）；
+`repro.py check-all`：**326 passed, 1 warning**、15 条白名单 FAIL 0（309 → 326，新增 17 用例）；
+`README.md` 两处测试计数已同步 309 → 326（`REVISION_LOG` 内历史记录保持原值）；
+tag `v1.1.2` 不前移。
+
+### 九、对项目主线的含义（不越界）
+
+本轮**不产生任何新的经验结论**，只是把"怎么读一个等价性检验的落法"钉死。
+`H-U-001'` 的三层读法不变：**等价性被否定；方向为正；幅度完全不可信且受前视污染**。
+v2 的作用是让这套读法在代码里有唯一入口，而不是靠人事后解释。
