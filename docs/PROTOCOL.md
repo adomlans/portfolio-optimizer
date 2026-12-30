@@ -320,6 +320,11 @@ SESOI 与探针容差都**没有代码默认值**，都必须由研究者在预�
   测试里有随机区间的一致性断言。**改判据只改这一处。**
 - **脚本调用**：`scripts/probe_universe.py --verdict-rule {legacy,v2}`，默认 `legacy`
   用于复现历史产物；**新检验必须显式传 `v2`**。
+- **探针侧入口**：`quantproof/probes.py` 的 `probe_equivalence_verdict(rep, tol, probe, mde)`
+  → `ProbeEquivalence`。它**先**调既有 `tost_equivalence` 拿三态（语义一字未改），**再**调
+  `equivalence_verdict` 分层，两个结论并列保留在返回对象里。构造时校验
+  `equivalent` 与 `tost_passed` 恒等，不一致直接抛 `RuntimeError`——防两处判据漂移。
+  这是探针侧唯一的推荐入口；直接读 `ProbeVerdict.verdict` 仍安全，只是拿不到分层。
 
 ### 旧→新标签不可互换（迁移纪律）
 

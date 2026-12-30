@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .equivalence import EQUIVALENT, equivalence_verdict
 from .report import EvidenceReport
 
 PROBE_PASS = "PASS"
@@ -109,4 +110,91 @@ def tost_equivalence(
         hi,
         f"区间有 {over:.4f} 超出 ±{tol:.4f}：**没能证明**偏差在容差内"
         "（不等于证明了偏差存在）；要提高分辨率就加长样本，或显式放宽容差并写理由",
+    )
+
+
+# ---------------------------------------------------------------- 分层落法桥接
+#
+# 上面 ``tost_equivalence`` 的 PASS/FAIL 语义**不改**（v1 冻结 + 已投论文引用口径）。
+# 下面的 ``probe_equivalence_verdict`` 是**只新增**的调用侧入口：它先调既有 TOST 拿
+# 三态，再把 FAIL 那个大口袋交给 ``quantproof.equivalence`` 分七档，两边的结论都留在
+# 返回对象里，互不覆盖。
+
+
+@dataclass(frozen=True)
+class ProbeEquivalence:
+    """探针的等价性落法：**既有 TOST 三态** + **七档分区**并列保留。
+
+    ``tost`` 字段是原封不动的 ``ProbeVerdict``，读法与引入本类之前完全一致；
+    ``verdict``/``reason`` 只是把 "FAIL" 拆开，说明它到底是"明确超出"还是"分辨不出"。
+    """
+
+    probe: str
+    tost: ProbeVerdict
+    verdict: str
+    verdict_cn: str
+    reason: str
+    mde: float | None
+
+    @property
+    def equivalent(self) -> bool:
+        """等价性结论。与 ``tost.verdict == PROBE_PASS`` 恒等（构造时已校验）。"""
+        return self.verdict == EQUIVALENT
+
+    @property
+    def tost_passed(self) -> bool:
+        """既有的 TOST 三态结论，语义未变。"""
+        return self.tost.verdict == PROBE_PASS
+
+    def __str__(self) -> str:
+        return (
+            f"[{self.verdict}] 探针 {self.probe}：效应 {self.tost.effect:+.4f}，"
+            f"区间 [{self.tost.ci_low:+.4f}, {self.tost.ci_high:+.4f}]，"
+            f"容差 ±{self.tost.tol:.4f}（TOST {self.tost.verdict}）"
+        )
+
+
+def probe_equivalence_verdict(
+    rep: EvidenceReport,
+    tol: float,
+    probe: str = "equal_weight",
+    mde: float | None = None,
+) -> ProbeEquivalence:
+    """探针等价性检验的分层落法（**只新增，不替代** ``tost_equivalence``）。
+
+    两步：
+    1. ``tost_equivalence(rep, tol, probe)`` —— 既有判据，原样取 PASS/FAIL；
+    2. ``equivalence_verdict(...)`` —— 把 FAIL 拆成"明确超出 / 幅度未定 /
+       分辨不足 / 精度够但无证据"。
+
+    两侧结论必须一致：``equivalent`` 与 ``tost_passed`` 在构造时就校验为同一个布尔，
+    不一致说明两处判据已经漂移，直接抛 ``RuntimeError`` 而不是静默选一个。
+
+    ``mde`` 可不给。不给时"不知道分辨率"不会当成"分辨率不足"，
+    落 ``INDETERMINATE``（与 ``equivalence_verdict`` 同一规则）。
+
+    区间上下界颠倒属于数据错误，不是落法问题：``equivalence_verdict`` 会抛
+    ``ValueError``，本函数不吞这个错。
+    """
+    pv = tost_equivalence(rep, tol=tol, probe=probe)
+    ev = equivalence_verdict(
+        effect=pv.effect,
+        ci_low=pv.ci_low,
+        ci_high=pv.ci_high,
+        tol=pv.tol,
+        mde=mde,
+    )
+    if ev.is_equivalent != (pv.verdict == PROBE_PASS):
+        raise RuntimeError(
+            "判据漂移：equivalence.is_equivalent 与 tost_equivalence 的 PASS 判据不一致"
+            f"（TOST={pv.verdict}，七档={ev.verdict}，区间 [{pv.ci_low}, {pv.ci_high}]，"
+            f"tol={pv.tol}）。改判据只改 equivalence.is_equivalent 一处。"
+        )
+    return ProbeEquivalence(
+        probe=probe,
+        tost=pv,
+        verdict=ev.verdict,
+        verdict_cn=ev.cn,
+        reason=ev.reason,
+        mde=None if mde is None else float(mde),
     )

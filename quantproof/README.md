@@ -144,6 +144,20 @@ print(pv)                              # [PASS] 探针 equal_weight：…
   同量级、不同判据，不能互相替代。
 - **铁律**：`ProbeVerdict` 不进入 `EvidenceReport`，探针通过**不等于**策略结论成立。
 
+`FAIL` 是个大口袋。需要知道"差多少、到底算不算超出"时，用分层入口（**不改上面任何语义**）：
+
+```python
+from quantproof import probe_equivalence_verdict
+
+pe = probe_equivalence_verdict(rep, tol=0.05, mde=0.611)
+print(pe)              # [EXCEEDS_SESOI_POS] …（TOST FAIL）
+print(pe.verdict_cn)   # 差异明确超出正向容差
+print(pe.tost.verdict) # FAIL —— 旧读法原样保留
+```
+
+七档与判据原则见 `docs/PROTOCOL.md` §7；记一条就够：**定性只看区间相对 ±tol 的位置，
+MDE 只管幅度精度**。`pe.equivalent` 与 `pe.tost_passed` 恒等，不一致会直接抛错。
+
 ## 方法族（同一台子上的 4 个方法）
 
 `quantproof.methods` 提供同签名的 4 个方法，只决定"给定 (μ, Σ) 怎么出权重"：

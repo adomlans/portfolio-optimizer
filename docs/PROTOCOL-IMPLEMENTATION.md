@@ -109,6 +109,14 @@
 - 默认容差 0.05 标注为"显式声明的保守选择"，不是标准；换值须写理由。
 - `ProbeVerdict` 不进入 `EvidenceReport`（有测试守着 `not hasattr(rep, "probe_verdict")`）。
 
+**探针侧的分层落法（2026-12-30 追加，只新增不改上面任何一条）**：
+- `probe_equivalence_verdict(rep, tol, probe="equal_weight", mde=None)` → `ProbeEquivalence`；
+  内部**先**调既有 `tost_equivalence` 拿三态，**再**调 `equivalence_verdict` 把 `FAIL`
+  拆成"明确超出 / 幅度未定 / 分辨不足 / 精度够但无证据"。`tost` 字段是原封不动的
+  `ProbeVerdict`，旧读法完全不变。
+- 一致性不变量在构造时校验：`equivalent` 必须恒等于 `tost_passed`，否则抛 `RuntimeError`
+  （防两处判据漂移）。规则本体见 `docs/PROTOCOL.md` §7。
+
 ## 已知缺口 3：`docs/PROTOCOL.md` 与实现之间无自动同步
 
 本表是手写的。`PROTOCOL.md` 改动后，本表不会自动红。这是**有意的**：
