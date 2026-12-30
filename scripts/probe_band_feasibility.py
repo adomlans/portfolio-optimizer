@@ -96,6 +96,14 @@ def main(argv=None):
     ap.add_argument("--industry-map", default="data/industry_map.csv")
     ap.add_argument("--bench-csv", default="data/bench_weights_full.csv")
     ap.add_argument("--bench-max-stale-months", type=int, default=3)
+    ap.add_argument(
+        "--align",
+        default="quoted",
+        choices=["quoted", "window"],
+        help="池筛选口径：quoted（默认，v1.2/现状：当期有价 + 窗内原始有价>=min_obs）"
+             "/ window（v1.3：另要求窗口起点有价，窗长 251 行对齐 method_bench 的 250 个收益观测，"
+             "且 pit 与 relaxed 统一套同一列规则）",
+    )
     ap.add_argument("--out", default=".tmp/g23_band_feasibility.csv")
     args = ap.parse_args(argv)
 
@@ -106,21 +114,37 @@ def main(argv=None):
     recs = []
     for d in decs:
         i = close.index.get_loc(d)
-        win = close.iloc[max(0, i - warmup + 1): i + 1]
+        if args.align == "window":
+            win = close.iloc[max(0, i - warmup): i + 1]          # 251 行 = warmup+1
+        else:
+            win = close.iloc[max(0, i - warmup + 1): i + 1]      # 250 行（现状）
+        first_ok = win.iloc[0].notna() if len(win) else pd.Series(dtype=bool)
         mkey = d.strftime("%Y-%m")
         cands = [k for k in bench_by_month if k <= mkey]
         mbest = max(cands) if cands else None
         age = -1 if not mbest else (d.year - int(mbest[:4])) * 12 + (d.month - int(mbest[5:7]))
         bench_w = dict(bench_by_month[mbest]) if mbest else {}
 
-        pit = [
-            c for c in close.columns
-            if bx.is_member(ctx["mem"], c, d) and not np.isnan(close.at[d, c])
-        ]
-        listed = [
-            c for c in close.columns
-            if not np.isnan(close.at[d, c]) and win[c].notna().sum() >= args.min_obs
-        ]
+        if args.align == "window":
+            pit = [
+                c for c in close.columns
+                if bx.is_member(ctx["mem"], c, d) and not np.isnan(close.at[d, c])
+                and bool(first_ok.get(c, False)) and win[c].notna().sum() >= args.min_obs
+            ]
+            listed = [
+                c for c in close.columns
+                if not np.isnan(close.at[d, c])
+                and bool(first_ok.get(c, False)) and win[c].notna().sum() >= args.min_obs
+            ]
+        else:
+            pit = [
+                c for c in close.columns
+                if bx.is_member(ctx["mem"], c, d) and not np.isnan(close.at[d, c])
+            ]
+            listed = [
+                c for c in close.columns
+                if not np.isnan(close.at[d, c]) and win[c].notna().sum() >= args.min_obs
+            ]
 
         rec = {"dec": str(d.date()), "bench_month": mbest, "stale": age,
                "pit": len(pit), "relaxed": len(listed)}
