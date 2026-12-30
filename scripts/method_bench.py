@@ -144,12 +144,15 @@ def solve_method(method, mu, cov, buckets, bench_w, delta):
 
 
 # ---------------------------------------------------------------------- #
-def run_path(method, mode, ctx, delta):
+def run_path(method, mode, ctx, delta, cov_mode=None, mu_mode=None, cov_delta=0.3):
     """跑一条完整路径，返回 (日收益 Series, 失败列表, 成功期数, 末期诊断)。
 
     收益是**日频**：每个持有期按 t+1 开盘入场、逐日 close-to-close 累计，
     成本记在首个持有日。不能按期频喂给 ``build_report``——它按「日数 ÷ 252」
     年化，把 58 个月当成 58 天会让年化被放大 20 倍。
+
+    ``cov_mode`` / ``mu_mode`` 为 None 时是**阶段 4 的历史口径**（样本均值 +
+    样本协方差 + 1e-8 岭），逐值不变；非 None 只给预注册对照用。
     """
     rets: dict = {}
     fails, diag = [], []
@@ -189,7 +192,34 @@ def run_path(method, mode, ctx, delta):
             continue
 
         mu = ret.mean().to_numpy() * 252.0
-        cov = ret.cov().to_numpy() * 252.0 + np.eye(len(keep)) * 1e-8
+        cov_daily = np.atleast_2d(np.cov(ret.to_numpy(), rowvar=False, ddof=1))
+
+        # 可选估计口径（预注册对照用）；None = 阶段 4 历史口径，逐值不变
+        if cov_mode == "diag_delta":
+            daily_target = np.diag(np.diag(cov_daily))
+            cov_daily = (1.0 - float(cov_delta)) * cov_daily + float(cov_delta) * daily_target
+        elif cov_mode == "ledoit_wolf":
+            from quantproof.shrinkage import (
+                constant_correlation_target,
+                ledoit_wolf_lambda,
+                shrink_to_target,
+            )
+
+            lam = ledoit_wolf_lambda(ret)
+            cov_daily = shrink_to_target(
+                cov_daily, constant_correlation_target(cov_daily), lam
+            )
+        elif cov_mode not in (None, "sample"):
+            raise ValueError(f"未知 cov_mode {cov_mode!r}")
+
+        if mu_mode == "james_stein":
+            from quantproof.mu_shrink import james_stein_mu
+
+            mu, _ = james_stein_mu(ret)
+        elif mu_mode not in (None, "sample"):
+            raise ValueError(f"未知 mu_mode {mu_mode!r}")
+
+        cov = cov_daily * 252.0 + np.eye(len(keep)) * 1e-8
 
         buckets, bench_w = None, {}
         if mode == "full" and ctx["code2bucket"] is not None:
@@ -411,6 +441,24 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--modes", default="hard,full")
     ap.add_argument(
+        "--cov",
+        default="sample",
+        choices=["sample", "diag_delta", "ledoit_wolf"],
+        help="Σ 估计口径：sample（默认，阶段 4 同款）/ diag_delta / ledoit_wolf",
+    )
+    ap.add_argument(
+        "--mu",
+        default="sample",
+        choices=["sample", "james_stein"],
+        help="μ 估计口径：sample（默认）/ james_stein（预注册 H-MU-001 用）",
+    )
+    ap.add_argument(
+        "--cov-delta",
+        type=float,
+        default=0.3,
+        help="diag_delta 口径的对角收缩强度 δ（默认 0.3，与 v1 BacktestConfig 一致）",
+    )
+    ap.add_argument(
         "--buy-bp",
         type=float,
         default=10.0,
@@ -445,12 +493,16 @@ def main() -> int:
           f"；池 {ctx['close'].shape[1]} 只；每期上限 {ctx['max_assets']} 只")
 
     modes = [m.strip() for m in a.modes.split(",") if m.strip()]
+    suffix = "" if (a.cov == "sample" and a.mu == "sample") else f"_{a.cov}_{a.mu}"
     payload, summary_rows, md_blocks = {}, [], []
 
     for mode in modes:
         rets_map, fails_map, diag_map, ok_map = {}, {}, {}, {}
         for method in METHODS:
-            s, f, n_ok, dg = run_path(method, mode, ctx, a.delta)
+            s, f, n_ok, dg = run_path(
+                method, mode, ctx, a.delta,
+                cov_mode=a.cov, mu_mode=a.mu, cov_delta=a.cov_delta,
+            )
             rets_map[method] = s
             fails_map[method] = f
             diag_map[method] = dg
@@ -458,7 +510,7 @@ def main() -> int:
             print(f"[RUN] {mode}/{method}: {len(f)} 期跳过 / {n_ok} 期成功 / {len(s)} 个交易日")
 
         matrix = pd.DataFrame(rets_map)
-        matrix.to_csv(out / f"returns_{mode}.csv", encoding="utf-8")
+        matrix.to_csv(out / f"returns_{mode}{suffix}.csv", encoding="utf-8")
 
         for method in METHODS:
             n_fail = len(fails_map[method])
@@ -480,7 +532,10 @@ def main() -> int:
                 costs=pd.Series(dtype=float),
                 failures=tuple(fails_map[method]),
                 n_periods=int(ok_map[method]),
-                spec_fingerprint={"mode": mode, "method": method, "delta": a.delta},
+                spec_fingerprint={
+                    "mode": mode, "method": method, "delta": a.delta,
+                    "cov": a.cov, "mu": a.mu, "cov_delta": a.cov_delta,
+                },
             )
             rep = build_report(run, spec, sesoi=a.sesoi)
             summary_rows.append(
@@ -501,8 +556,8 @@ def main() -> int:
             "diag": {k: v for k, v in diag_map.items()},
         }
 
-    pd.DataFrame(summary_rows).to_csv(out / "summary.csv", index=False, encoding="utf-8-sig")
-    (out / "payload.json").write_text(
+    pd.DataFrame(summary_rows).to_csv(out / f"summary{suffix}.csv", index=False, encoding="utf-8-sig")
+    (out / f"payload{suffix}.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
